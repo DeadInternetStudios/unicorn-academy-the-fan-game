@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1e3a2c" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Unicorn Fan" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="description" content="A free pixel-art game about a herd of unicorn friends. Plays in the browser and offline. An unofficial fan game." />
+    <title>Unicorn Academy the Fan Game</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <style>
+      /*
+       * What shows while the game's own files are on their way, before any of them has run. It is
+       * the loading screen's own colours and bar, so when that comes up over it nothing flashes, and
+       * main.ts takes it down.
+       */
+      html { background: #0e1c16; }
+      #splash {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 28px;
+        background: radial-gradient(120% 90% at 50% 30%, #25503a 0%, #0e1c16 70%);
+        color: #fff;
+        font: 500 18px/1.4 "Fredoka", ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", system-ui, sans-serif;
+        text-align: center;
+      }
+      #splash p { margin: 0; padding: 0 24px; opacity: 0.85; }
+      #splash .bar {
+        width: min(56vw, 320px);
+        height: 12px;
+        border-radius: 99px;
+        background: rgb(255 255 255 / 0.14);
+        overflow: hidden;
+        box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.35);
+      }
+      #splash .bar i {
+        display: block;
+        width: 38%;
+        height: 100%;
+        border-radius: inherit;
+        background: linear-gradient(90deg, #ff7ac8, #9b6bff, #5fe3d7);
+        animation: splash-slide 1.6s ease-in-out infinite;
+      }
+      /* If the files take a long while, a way to start again comes up, with no script to ask for. */
+      #splash button {
+        min-width: 160px;
+        min-height: 56px;
+        padding: 0 28px;
+        border: 3px solid #26183d;
+        border-radius: 99px;
+        background: linear-gradient(180deg, #ff7ac8, #9b6bff);
+        box-shadow: 0 0 0 3px rgb(255 255 255 / 0.85);
+        color: inherit;
+        font-family: inherit;
+        font-size: 20px;
+        font-weight: 600;
+        line-height: 1;
+        cursor: pointer;
+        visibility: hidden;
+        animation: splash-late 0.01s linear 20s forwards;
+      }
+      @keyframes splash-slide {
+        from { transform: translateX(-100%); }
+        to { transform: translateX(263%); }
+      }
+      @keyframes splash-late {
+        to { visibility: visible; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #splash .bar i { width: 100%; animation: none; opacity: 0.6; }
+      }
+    </style>
+    <noscript><style>#splash { display: none; }</style></noscript>
+  </head>
+  <body>
+    <div id="splash" role="status">
+      <div class="bar"><i></i></div>
+      <p>Waking up the unicorns</p>
+      <button type="button" onclick="location.reload()">Try again</button>
+    </div>
+    <div id="stage"><div id="game"></div></div>
+    <div id="ui"></div>
+    <noscript>Unicorn Academy the Fan Game needs JavaScript to run.</noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

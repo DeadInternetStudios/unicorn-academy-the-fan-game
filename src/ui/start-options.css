@@ -1,0 +1,302 @@
+/*
+ * The switches on the start screen. Every size is in `--u` or a clamp, never vh, so the browser's
+ * moving toolbar cannot resize them. `--u` is a percent of the short side of the title itself
+ * (see style.css), so the switches are as big as the room the title has, which is less than the
+ * screen when the browser's bars are showing. They look like the other glass on the screen: a dark rounded
+ * pane with a white edge, and a lit side in the pink and purple of the Play button.
+ */
+
+.start-options {
+  width: 100%;
+  max-width: 480px;
+}
+
+.start-panel {
+  --row: clamp(44px, calc(7 * var(--u)), 56px);
+  display: grid;
+  gap: clamp(2px, calc(0.6 * var(--u)), 6px);
+  padding: clamp(3px, calc(1 * var(--u)), 10px) clamp(8px, calc(2.2 * var(--u)), 18px);
+  border-radius: clamp(16px, calc(3.6 * var(--u)), 28px);
+  background: var(--glass);
+  border: clamp(2px, calc(0.5 * var(--u)), 3px) solid rgb(255 255 255 / 0.85);
+  box-shadow:
+    0 calc(0.6 * var(--u)) 0 rgb(38 24 61 / 0.55),
+    0 calc(1.4 * var(--u)) calc(3 * var(--u)) rgb(0 0 0 / 0.3);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.start-row {
+  min-height: var(--row);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(8px, calc(1.8 * var(--u)), 16px);
+}
+
+.start-name {
+  display: flex;
+  align-items: center;
+  gap: clamp(6px, calc(1.2 * var(--u)), 10px);
+  font-size: clamp(13px, calc(2.9 * var(--u)), 22px);
+  font-weight: 600;
+  line-height: 1.1;
+  text-align: left;
+  text-shadow:
+    0 2px 0 rgb(38 24 61 / 0.75),
+    0 0 10px rgb(0 0 0 / 0.45);
+}
+
+.start-icon {
+  flex: none;
+  display: grid;
+}
+
+.start-icon svg,
+.side-icon svg {
+  display: block;
+  width: clamp(16px, calc(3.4 * var(--u)), 28px);
+  height: clamp(16px, calc(3.4 * var(--u)), 28px);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.start-icon svg {
+  color: #fff;
+  filter: drop-shadow(0 2px 0 rgb(38 24 61 / 0.6));
+}
+
+.segmented {
+  position: relative;
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(var(--count), minmax(0, 1fr));
+  border-radius: 999px;
+  background: rgb(38 24 61 / 0.62);
+  /* A ring that takes no room, so each switch can be 44px high, the least a finger finds easily. */
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.55);
+}
+
+.thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  width: calc(100% / var(--count) - 6px);
+  transform: translateX(calc(var(--at) * (100% + 6px)));
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffa6dc, var(--pink) 42%, var(--purple));
+  border: 2px solid #fff;
+  box-shadow:
+    0 2px 0 rgb(38 24 61 / 0.6),
+    inset 0 2px 0 rgb(255 255 255 / 0.45);
+  transition: transform 260ms cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+
+.side {
+  position: relative;
+  z-index: 1;
+  min-width: clamp(44px, calc(9 * var(--u)), 84px);
+  min-height: 44px;
+  padding: 0 clamp(8px, calc(1.8 * var(--u)), 16px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, calc(0.8 * var(--u)), 7px);
+  font-size: clamp(13px, calc(2.7 * var(--u)), 21px);
+  font-weight: 700;
+  line-height: 1;
+  color: rgb(255 255 255 / 0.66);
+  transition:
+    color 160ms ease,
+    transform 90ms ease;
+}
+
+.side[aria-checked="true"] {
+  color: #fff;
+  text-shadow: 0 2px 0 var(--ink);
+}
+
+.side:focus-visible {
+  outline: 3px solid var(--sun);
+  outline-offset: 1px;
+}
+
+.side-icon {
+  display: grid;
+}
+
+.side:active {
+  transform: scale(0.95);
+}
+
+/* While the page is about to open again, the switches are out of reach and look it. */
+.start-options[inert] {
+  opacity: 0.6;
+}
+
+/*
+ * The switches are put away behind a button in the corner, on every screen: a pair of sliders to
+ * open them and a cross to shut them. Play is the one thing the title asks for. Held upright the
+ * button sits by Play, and held sideways, where the lettering and Play are in a column on the
+ * right, it sits in the corner on the left, under the unicorn and out of the way of the switches
+ * when they are open.
+ */
+.start-options .start-toggle {
+  display: grid;
+  position: absolute;
+  z-index: 1;
+  left: calc(var(--safe-left) + calc(4 * var(--u)));
+  bottom: calc(var(--safe-bottom) + calc(3 * var(--u)));
+}
+
+@media (orientation: portrait) {
+  .start-options .start-toggle {
+    bottom: calc(var(--safe-bottom) + calc(4 * var(--u)) + (clamp(92px, calc(20 * var(--u)), 168px) - 56px) / 2);
+  }
+}
+
+.start-options[data-open="false"] .start-panel {
+  display: none;
+}
+
+.start-toggle[aria-expanded="true"] {
+  border-color: var(--sun);
+}
+
+.start-toggle .start-toggle-shut,
+.start-toggle[aria-expanded="true"] .start-toggle-open {
+  display: none;
+}
+
+.start-toggle[aria-expanded="true"] .start-toggle-shut {
+  display: grid;
+}
+
+.start-toggle span {
+  display: grid;
+  place-items: center;
+}
+
+/*
+ * The question before a new world, which takes the place of the switches while it is asked, so the
+ * panel is never taller for it. Keeping what there is is the lit button, the one a thumb lands on.
+ */
+.start-options[data-asking="true"] .start-row {
+  display: none;
+}
+
+.start-ask {
+  display: grid;
+  gap: clamp(4px, calc(1 * var(--u)), 8px);
+  padding: clamp(4px, calc(1 * var(--u)), 8px) clamp(2px, calc(0.6 * var(--u)), 6px);
+  text-align: left;
+}
+
+.start-ask[hidden] {
+  display: none;
+}
+
+.start-ask strong {
+  font-size: clamp(15px, calc(3.4 * var(--u)), 24px);
+  text-shadow: 0 2px 0 rgb(38 24 61 / 0.75);
+}
+
+.start-ask span {
+  font-size: clamp(13px, calc(2.7 * var(--u)), 19px);
+  line-height: 1.25;
+  opacity: 0.92;
+}
+
+.start-ask-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: clamp(6px, calc(1.4 * var(--u)), 12px);
+  margin-top: clamp(2px, calc(0.6 * var(--u)), 6px);
+}
+
+.start-ask button {
+  flex: 1 1 auto;
+  min-height: 48px;
+  padding: 0 clamp(10px, calc(2.4 * var(--u)), 20px);
+  border-radius: 999px;
+  font-size: clamp(14px, calc(2.9 * var(--u)), 20px);
+  font-weight: 700;
+  line-height: 1.1;
+  color: #fff;
+}
+
+.start-keep {
+  background: linear-gradient(180deg, #ffa6dc, var(--pink) 42%, var(--purple));
+  border: 2px solid #fff;
+  box-shadow:
+    0 2px 0 rgb(38 24 61 / 0.6),
+    inset 0 2px 0 rgb(255 255 255 / 0.45);
+  text-shadow: 0 2px 0 var(--ink);
+}
+
+.start-new {
+  background: rgb(38 24 61 / 0.62);
+  border: 2px solid rgb(255 255 255 / 0.55);
+}
+
+.start-ask button:focus-visible {
+  outline: 3px solid var(--sun);
+  outline-offset: 2px;
+}
+
+/* The season switch is five pictures and no words, on every screen. */
+.segmented.icons-only .side {
+  min-width: clamp(44px, calc(7 * var(--u)), 56px);
+  padding: 0 clamp(4px, calc(1 * var(--u)), 10px);
+}
+
+.segmented.icons-only .side-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/*
+ * On a narrow screen held upright the place switch drops its pictures, or the name and the switch
+ * would not fit on a line.
+ */
+@media (max-width: 400px) {
+  .segmented:not(.icons-only) .side-icon {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thumb,
+  .side {
+    transition: none;
+  }
+  .side:active {
+    transform: none;
+  }
+}
+
+/*
+ * Where the browser can line the rows up, the switches are as wide as the widest, so their edges
+ * meet.
+ */
+@supports (grid-template-columns: subgrid) {
+  .start-panel {
+    grid-template-columns: 1fr auto;
+  }
+  .start-row {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+  .segmented {
+    justify-self: stretch;
+  }
+}
