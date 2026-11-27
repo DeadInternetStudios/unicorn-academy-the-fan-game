@@ -46,6 +46,11 @@ export interface WonderDef {
    */
   free?: true;
   /**
+   * How many levels the game has, if it has more than one. After each finale the screen offers the
+   * next, and the first is always where the game begins: no level is ever locked.
+   */
+  levels?: number;
+  /**
    * Where the herd goes on from the screen when the player has seen the game through to its finale,
    * instead of back to the toy.
    */
@@ -59,7 +64,13 @@ export const WONDERS: Readonly<Record<WonderId, WonderDef>> = {
     looks: ['red', 'blue', 'gold'],
     label: 'Fireworks over the lake',
   },
-  'rainbow-ride': { id: 'rainbow-ride', toy: 'rainbow-slide', looks: [], label: 'A ride down the rainbow' },
+  'rainbow-ride': {
+    id: 'rainbow-ride',
+    toy: 'rainbow-slide',
+    looks: [],
+    label: 'A ride down the rainbow',
+    levels: 10,
+  },
   'cloud-bounce': {
     id: 'cloud-bounce',
     toy: 'bouncy-mushroom',
@@ -125,6 +136,9 @@ export const isQuiet = (id: string): boolean => isWonder(id) && WONDERS[id].quie
  * a finale.
  */
 export const isFree = (id: string): boolean => isWonder(id) && WONDERS[id].free === true;
+
+/** How many levels a game has: one for a game that has no more. */
+export const levelsOf = (id: string): number => (isWonder(id) ? (WONDERS[id].levels ?? 1) : 1);
 
 /**
  * The scenes that are not played but watched: they open over the world at a big moment, run for a

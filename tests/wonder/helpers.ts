@@ -13,6 +13,8 @@ interface Options {
   readonly herd?: readonly UnicornId[];
   readonly screen?: { readonly width: number; readonly height: number };
   readonly seed?: number;
+  /** For a game with levels, the one it begins at. */
+  readonly level?: number;
 }
 
 /** A game on a screen, with what it told its parent written down. */
@@ -26,6 +28,7 @@ export function openGame<G extends Wonder>(make: (env: WonderEnv) => G, o: Optio
     calm: o.calm ?? false,
     look: '',
     herd: o.herd ?? [],
+    ...(o.level === undefined ? {} : { level: o.level }),
     sound,
     from: { x: 0.5, y: 0.5 },
     onStar: (n) => stars.push(n),

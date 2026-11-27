@@ -1,4 +1,4 @@
-import { isCinema, isFree, isQuiet, labelOf, type ScreenId } from '../content/wonders';
+import { isCinema, isFree, isQuiet, labelOf, levelsOf, type ScreenId } from '../content/wonders';
 import { Rng } from '../domain/rng';
 import type { UnicornId } from '../shared/ids';
 import { clamp } from '../shared/math';
@@ -80,11 +80,16 @@ const ICON_X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M
 const ICON_AGAIN =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 15a9 9 0 1 1-2.1-9.4L23 10"/><path d="M23 4v6h-6"/></svg>';
 const ICON_DONE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.8l5 5L19.5 7"/></svg>';
+const ICON_NEXT =
+  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12h13.5"/><path d="M12.5 6l6 6-6 6"/></svg>';
 
 type Where = 'opening' | 'open' | 'closing';
 
 /** What a screen reader hears of the meter. */
 const starsLabel = (stars: number): string => `${stars} of ${STARS} stars`;
+
+/** What a screen reader hears of the row of levels. */
+const levelLabel = (level: number, levels: number): string => `Rainbow ${level} of ${levels}`;
 
 /**
  * Whether the browser can animate the ring's radius. Without it the picture still opens, just
@@ -95,9 +100,11 @@ const canAnimateRing = (): boolean => typeof CSS !== 'undefined' && 'registerPro
 /**
  * The screen around a playground game: the picture that opens from the toy like an iris, the five
  * stars along the top that fill as the player plays, a way out that is never far, and after the
- * finale a button to play again and a button to be done. There is no word on it anywhere. The game
- * itself is drawn by its own stage, and this does nothing but hold it, tell it how they are and
- * hand the screen back.
+ * finale a button to play again and a button to be done. A game with levels also shows a row of
+ * dots for them under the stars, lit as far as the level it is at, and offers a button for the next
+ * level beside the others, until the last. A game always begins on its first level: none is locked.
+ * There is no word on it anywhere. The game itself is drawn by its own stage, and this does nothing
+ * but hold it, tell it how they are and hand the screen back.
  */
 export class WonderOverlay {
   private node: HTMLElement | null = null;
@@ -106,6 +113,10 @@ export class WonderOverlay {
   private meterEl!: HTMLElement;
   private slots: HTMLElement[] = [];
   private finish!: HTMLElement;
+  /** The row of dots for a game's levels, and the button for the next one. Neither is there for a game with one. */
+  private levelsEl: HTMLElement | null = null;
+  private dots: HTMLElement[] = [];
+  private nextBtn: HTMLElement | null = null;
   private stage: Stage | null = null;
   private wonder: WonderHandle | null = null;
   private where: Where = 'closing';
@@ -156,6 +167,7 @@ export class WonderOverlay {
     game: ScreenId | null;
     phase: WonderPhase | null;
     stars: number;
+    level: number;
     lit: number;
     flying: number;
     slept: boolean;
@@ -166,6 +178,7 @@ export class WonderOverlay {
       game: this.site?.game ?? null,
       phase: this.wonder?.phase ?? null,
       stars: this.wonder?.stars ?? 0,
+      level: this.wonder?.level ?? 1,
       lit: this.lit,
       flying: this.flying,
       slept: this.slept,
@@ -222,6 +235,7 @@ export class WonderOverlay {
         onFinale: () => this.phaseChanged('finale'),
         onAfter: () => this.phaseChanged('after'),
       });
+      this.writeLevel();
       this.stage.play(this.wonder);
       this.stage.start();
       // A scene that is watched has nothing to wait for, so it begins as the picture opens and is
@@ -271,14 +285,50 @@ export class WonderOverlay {
 
   /** Starts the game over from its first moment, as the button after the finale does. */
   again(): void {
-    if (!this.wonder || !this.node || this.where !== 'open') return;
-    this.wonder.restart();
+    this.replay(0);
+  }
+
+  /**
+   * Starts the game over on its next level, as the button after the finale does. On the last level
+   * there is no next, and nothing happens.
+   */
+  next(): void {
+    this.replay(1);
+  }
+
+  /** Starts the game over, `by` levels on from the one it is at. */
+  private replay(by: 0 | 1): void {
+    const wonder = this.wonder;
+    if (!wonder || !this.node || this.where !== 'open') return;
+    if (by > 0 && wonder.level >= wonder.levels) return;
+    wonder.restart(wonder.level + by);
     this.lit = 0;
     this.flying = 0;
     this.node.dataset.phase = 'play';
     this.finish.hidden = true;
     for (const slot of this.slots) this.setStar(slot, 0);
     this.writeLabel(0);
+    this.writeLevel();
+  }
+
+  /** Lights the dots as far as the level the game is at, and says so to a screen reader. */
+  private writeLevel(): void {
+    const wonder = this.wonder;
+    if (!wonder || !this.levelsEl) return;
+    this.dots.forEach((dot, i) => {
+      dot.dataset.on = String(i < wonder.level);
+      dot.dataset.now = String(i === wonder.level - 1);
+    });
+    this.levelsEl.setAttribute('aria-label', levelLabel(wonder.level, wonder.levels));
+    this.node?.setAttribute('data-level', String(wonder.level));
+  }
+
+  /** The buttons after a finale: the next level is only offered where there is one. */
+  private offer(): void {
+    const wonder = this.wonder;
+    const more = wonder !== null && this.nextBtn !== null && wonder.level < wonder.levels;
+    if (this.nextBtn) this.nextBtn.hidden = !more;
+    this.finish.dataset.count = more ? '3' : '2';
   }
 
   private build(game: ScreenId): void {
@@ -321,7 +371,40 @@ export class WonderOverlay {
       onclick: () => this.close(),
     });
     finished.innerHTML = ICON_DONE;
-    this.finish = h('div', { class: 'wonder-finish', role: 'group', 'aria-label': 'What next' }, again, finished);
+    const levels = levelsOf(game);
+    this.nextBtn = null;
+    this.levelsEl = null;
+    this.dots = [];
+    if (levels > 1) {
+      this.nextBtn = h('button', {
+        type: 'button',
+        class: 'wonder-btn next',
+        'aria-label': 'Next rainbow',
+        'data-content-id': 'wonder.next',
+        onclick: () => this.next(),
+      });
+      this.nextBtn.innerHTML = ICON_NEXT;
+      this.nextBtn.hidden = true;
+      this.levelsEl = h('div', {
+        class: 'wonder-levels',
+        role: 'img',
+        'aria-label': levelLabel(1, levels),
+        'data-content-id': 'wonder.levels',
+      });
+      for (let i = 0; i < levels; i++) {
+        const dot = h('span', { class: 'wonder-level', 'data-on': 'false', 'data-now': 'false' });
+        dot.style.setProperty('--i', String(i));
+        this.dots.push(dot);
+        this.levelsEl.append(dot);
+      }
+    }
+    this.finish = h(
+      'div',
+      { class: 'wonder-finish', role: 'group', 'aria-label': 'What next', 'data-count': '2' },
+      again,
+      ...(this.nextBtn ? [this.nextBtn] : []),
+      finished,
+    );
     this.finish.hidden = true;
     // A scene that is only watched has no stars to show and no round to play again: it ends by
     // itself, and the way out is always there. A game with nothing to earn has no stars to show
@@ -342,6 +425,7 @@ export class WonderOverlay {
       },
       this.stageEl,
       this.meterEl,
+      ...(this.levelsEl ? [this.levelsEl] : []),
       done,
       this.finish,
     );
@@ -366,6 +450,7 @@ export class WonderOverlay {
     this.node.dataset.phase = phase;
     const watched = this.site !== null && isCinema(this.site.game);
     this.finish.hidden = watched || phase !== 'after';
+    if (phase === 'after') this.offer();
     if (watched) {
       // The last picture is held for a beat and then the player is given the screen back, with no
       // button to find.
@@ -574,6 +659,9 @@ export class WonderOverlay {
     this.stage = null;
     this.site = null;
     this.slots = [];
+    this.levelsEl = null;
+    this.dots = [];
+    this.nextBtn = null;
     this.flying = 0;
     this.lit = 0;
     this.where = 'closing';

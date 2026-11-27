@@ -16,18 +16,13 @@ import { Effects } from './ride/effects';
 import { History, newPose } from './ride/history';
 import { Journey, newSpot, PLAN, SPACING, settle } from './ride/journey';
 import { BAND, Lagoon } from './ride/lagoon';
+import { LEVELS, levelOf } from './ride/levels';
 import { type Beat, Pilot } from './ride/pilot';
 import { paintHoop, Ribbon } from './ride/ribbon';
 import { Eye, newShot, Rig } from './ride/rig';
 import { RIDE_HEIGHT, Runner } from './ride/runner';
 import { DaySky, hash } from './ride/sky';
 import { Track } from './ride/track';
-
-/**
- * What each star costs, in points of play. A child tapping as they like earns about twelve a
- * second, so the finale comes in about forty.
- */
-const RIDE_STAR_COSTS = [15, 44, 82, 128, 180] as const;
 
 /** Where on the runway she begins. */
 const START = -300;
@@ -59,10 +54,17 @@ export type Place = 'ride' | 'finale' | 'lagoon';
  * under her, and every star she misses is another one a moment later. The fifth star lifts the
  * rainbow into a loop and a ramp, she leaps across the sky and lands in a pool of jewels, her
  * friends one after another after her, and a rainbow grows over them all.
+ *
+ * There are ten rainbows (see `levels.ts`). Each costs a little more play, hangs its stars closer
+ * together and sooner asks for a step off the air, rises over higher hills and rides through a day
+ * of its own. A game begins on the first, and a finale offers the next.
  */
 export class RainbowRide extends Wonder {
   readonly id = 'rainbow-ride' as const;
-  protected readonly meter = new Meter(RIDE_STAR_COSTS);
+  /** Which rainbow, 1 to `LEVELS`. */
+  private rank = 1;
+  /** What each star costs, in points of play, which is for the rainbow she is on. */
+  protected meter = new Meter(levelOf(1).costs);
   protected place: Place = 'ride';
 
   private track!: Track;
@@ -124,6 +126,7 @@ export class RainbowRide extends Wonder {
 
   constructor(env: WonderEnv) {
     super(env);
+    this.setLevel(env.level ?? 1);
     this.camera = this.cam;
     this.show = new Effects(
       this.fx,
@@ -139,6 +142,36 @@ export class RainbowRide extends Wonder {
 
   override get bloom(): number {
     return this.env.calm ? 0.12 : 0.3;
+  }
+
+  override get level(): number {
+    return this.rank;
+  }
+
+  override get levels(): number {
+    return LEVELS;
+  }
+
+  /**
+   * Starts over on the rainbow she is on, or on the one that is given, and on the nearest of the
+   * ten if that one is not among them.
+   */
+  override restart(level: number = this.rank): void {
+    this.setLevel(level);
+    super.restart();
+  }
+
+  /** Makes the stars cost what the rainbow's do, and gives the sky its day. */
+  private setLevel(n: number): void {
+    const level = levelOf(n);
+    this.rank = level.n;
+    this.meter = new Meter(level.costs);
+    this.sky?.use(level.sky);
+  }
+
+  /** How much of the evening's light everything is in, which is the sky's to say. */
+  private evening(): number {
+    return this.sky ? this.sky.duskAt(this.skyU) : clamp((this.skyU - 0.45) / 0.45);
   }
 
   /** What a measuring tool or a stand-in player may look at, and never change. */
@@ -161,8 +194,9 @@ export class RainbowRide extends Wonder {
   /** Lays the rainbow, hangs the stars along it and stands her at the start. */
   private begin(): void {
     const rng = this.env.rng;
-    this.track = new Track(new Rng(rng.int(0x7fffffff)));
-    this.course = new Course(this.track, new Rng(rng.int(0x7fffffff)), START);
+    const level = levelOf(this.rank);
+    this.track = new Track(new Rng(rng.int(0x7fffffff)), level.drama);
+    this.course = new Course(this.track, new Rng(rng.int(0x7fffffff)), START, level.course);
     this.runner = new Runner(this.track, START, 190);
     this.ribbon = new Ribbon(this.track, rng);
     this.course.fill(START + 1800);
@@ -211,7 +245,7 @@ export class RainbowRide extends Wonder {
     this.baseZoom = clamp(view.w / 640, 0.62, 1);
     this.cam.ax = view.landscape ? 0.3 : 0.37;
     this.cam.ay = 0.62;
-    this.sky = new DaySky(this.env.rng, view);
+    this.sky = new DaySky(this.env.rng, view, levelOf(this.rank).sky);
     this.cam.zoom = this.baseZoom;
     // If the screen changes in the middle of the finale, the way it is framed changes with it.
     if (this.journey) this.frameFinale(this.journey, view);
@@ -724,7 +758,7 @@ export class RainbowRide extends Wonder {
     const g = p.ctx;
     const light = p.light;
     const b = this.cam.window(this.view.w, this.view.h, 90, this.bounds);
-    const dusk = clamp((this.skyU - 0.45) / 0.45);
+    const dusk = this.evening();
     const j = this.journey;
     const lagoon = this.lagoon;
     const end = j ? Math.min(b.right, this.track.end) : b.right;
@@ -854,8 +888,7 @@ export class RainbowRide extends Wonder {
   protected paintFront(p: Painter): void {
     const g = p.ctx;
     const speed = this.place === 'finale' ? this.pilot!.speed : Math.hypot(this.runner.vx, this.runner.vy);
-    const dusk = clamp((this.skyU - 0.45) / 0.45);
-    this.sky?.paintFront(p, this.cam, speed, dusk);
+    this.sky?.paintFront(p, this.cam, speed, this.evening());
     this.speedLines(g, p, speed);
     for (const rip of this.ripples) {
       const u = rip.age / 0.5;

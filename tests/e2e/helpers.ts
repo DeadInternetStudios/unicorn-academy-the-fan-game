@@ -203,6 +203,7 @@ interface Ua {
       game: string | null;
       phase: 'play' | 'finale' | 'after' | null;
       stars: number;
+      level: number;
       lit: number;
       flying: number;
       slept: boolean;

@@ -128,4 +128,94 @@ test.describe('the rainbow ride', () => {
     await expect.poll(() => page.evaluate(() => window.__ua!.wonders.isOpen), { timeout: 20_000 }).toBe(false);
     expect(errors).toEqual([]);
   });
+
+  test('has ten rainbows: a finished one is followed by a bigger one, and the tenth is the last', async ({ page }) => {
+    // Ten whole rides, each with its finale, on a game clock that runs slow in a software browser.
+    test.setTimeout(600_000);
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+    await page.setViewportSize(PHONE);
+    await openRide(page);
+
+    const dots = page.getByRole('img', { name: /^Rainbow \d+ of 10$/ });
+    const next = page.getByRole('button', { name: 'Next rainbow' });
+    const again = page.getByRole('button', { name: 'Play again' });
+    const finished = page.getByRole('button', { name: 'All done' });
+
+    /** Lets the ride finish, with the whole of the finale, and waits for the pool. */
+    const finish = async (): Promise<void> => {
+      await page.evaluate(() => window.__ua!.wonders.inside!.wonder.celebrate());
+      for (let i = 0; i < 40 && (await stateOf(page)).phase !== 'after'; i++) {
+        await page.evaluate(() => window.__ua!.wonders.inside!.stage.step(2));
+      }
+      expect((await stateOf(page)).phase, 'the finale reaching the pool').toBe('after');
+    };
+
+    // The first rainbow is the one that is always there, and nothing is offered while she rides it.
+    expect((await stateOf(page)).level).toBe(1);
+    await expect(dots).toHaveAttribute('aria-label', 'Rainbow 1 of 10');
+    await expect(dots.locator('.wonder-level')).toHaveCount(10);
+    await expect(next).toBeHidden();
+
+    await finish();
+    await expect(next).toBeVisible();
+    await expect(again).toBeVisible();
+    await expect(finished).toBeVisible();
+    await shot(page, `${SCRATCH}/ride-next.png`);
+
+    // Three buttons still fit on a small screen, each one wide enough for a finger, none on another.
+    for (const size of [{ width: 320, height: 568 }, { width: 280, height: 500 }, PHONE]) {
+      await page.setViewportSize(size);
+      const boxes = (
+        await Promise.all([again, next, finished].map((b) => b.boundingBox().then((box) => box ?? null)))
+      ).sort((a, b) => (a?.x ?? 0) - (b?.x ?? 0));
+      for (const box of boxes) {
+        expect(box, `a button on a ${size.width} wide screen`).not.toBeNull();
+        expect(box!.x).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width).toBeLessThanOrEqual(size.width);
+        expect(box!.width).toBeGreaterThanOrEqual(44);
+      }
+      for (let i = 1; i < boxes.length; i++) {
+        expect(boxes[i]!.x, `buttons at ${size.width} wide`).toBeGreaterThanOrEqual(
+          boxes[i - 1]!.x + boxes[i - 1]!.width,
+        );
+      }
+    }
+
+    // The next rainbow is a new ride from the start, one up, with no stars yet.
+    await next.click();
+    await expect.poll(async () => (await stateOf(page)).phase).toBe('play');
+    expect((await stateOf(page)).level).toBe(2);
+    expect((await stateOf(page)).stars).toBe(0);
+    await expect(dots).toHaveAttribute('aria-label', 'Rainbow 2 of 10');
+    await expect(next).toBeHidden();
+    const fresh = await ride(page);
+    expect(fresh.place).toBe('ride');
+    expect(fresh.part).toBeNull();
+
+    // And so on up to the tenth, which has none after it. Play again stays on the same rainbow.
+    for (let n = 2; n < 10; n++) {
+      await finish();
+      await next.click();
+      await expect.poll(async () => (await stateOf(page)).level).toBe(n + 1);
+    }
+    await expect(dots).toHaveAttribute('aria-label', 'Rainbow 10 of 10');
+    await finish();
+    await expect(next).toBeHidden();
+    await expect(again).toBeVisible();
+    await expect(finished).toBeVisible();
+    await again.click();
+    await expect.poll(async () => (await stateOf(page)).phase).toBe('play');
+    expect((await stateOf(page)).level).toBe(10);
+
+    // Closing it and opening it again starts the first one again: how far she got is not saved.
+    await page.locator('.wonder-done').click();
+    await expect.poll(() => page.evaluate(() => window.__ua!.wonders.isOpen), { timeout: 20_000 }).toBe(false);
+    await openRide(page);
+    expect((await stateOf(page)).level).toBe(1);
+    await page.locator('.wonder-done').click();
+    await expect.poll(() => page.evaluate(() => window.__ua!.wonders.isOpen), { timeout: 20_000 }).toBe(false);
+    expect(errors).toEqual([]);
+  });
 });

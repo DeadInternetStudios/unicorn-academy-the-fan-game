@@ -58,7 +58,14 @@ export class Track {
   /** The hill the last question was in, since questions come in nearly in order. */
   private at = 0;
 
-  constructor(private readonly rng: Rng) {
+  /**
+   * `drama` is how much bigger the hills are than the first rainbow's: 1 is the first rainbow's own,
+   * and 1.25 has hills a quarter higher and steeper, though no longer.
+   */
+  constructor(
+    private readonly rng: Rng,
+    private readonly drama = 1,
+  ) {
     this.hills.push({ x0: -RUNWAY, x1: 0, y0: 0, y1: 0, kind: 'start' });
   }
 
@@ -105,7 +112,7 @@ export class Track {
     const options = rises ? RISES : FALLS;
     const pick = this.pickShape(options, last.kind);
     const length = this.rng.range(pick.length[0], pick.length[1]);
-    let change = this.rng.range(pick.change[0], pick.change[1]);
+    let change = this.rng.range(pick.change[0], pick.change[1]) * this.drama;
     // Never past the limits, however big the hill wanted to be.
     const to = rises ? last.y1 - change : last.y1 + change;
     if (to < HIGHEST) change = last.y1 - HIGHEST;

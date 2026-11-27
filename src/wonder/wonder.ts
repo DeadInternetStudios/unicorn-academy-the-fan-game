@@ -29,6 +29,8 @@ export interface WonderEnv {
   readonly look: string;
   /** The friends the player has found, Wildstar first. */
   readonly herd: readonly UnicornId[];
+  /** For a game with levels, the one to begin at: 1 if it is left out. */
+  readonly level?: number;
   readonly sound: WonderSound;
   /**
    * Where the toy stood on the screen as fractions of its width and height, which is where the game
@@ -52,8 +54,14 @@ export interface WonderHandle extends Scene {
   readonly phase: WonderPhase;
   /** Starts the finale now. For tests and for filming. */
   celebrate(): void;
-  /** Starts the game over from the beginning. */
-  restart(): void;
+  /** Which level the game is at, 1 to `levels`. A game with one level is always at 1. */
+  readonly level: number;
+  readonly levels: number;
+  /**
+   * Starts the game over from the beginning, at the same level, or at another if one is given. A
+   * level that is not one of the game's is taken to the nearest that is.
+   */
+  restart(level?: number): void;
   dispose(): void;
 }
 
@@ -113,6 +121,15 @@ export abstract class Wonder implements WonderHandle {
 
   get phase(): WonderPhase {
     return this.phaseNow;
+  }
+
+  /** A game with levels says which it is at, and how many it has. The rest have one. */
+  get level(): number {
+    return 1;
+  }
+
+  get levels(): number {
+    return 1;
   }
 
   /** How long light stays on the light sheet, in seconds. */
@@ -247,7 +264,7 @@ export abstract class Wonder implements WonderHandle {
     this.earn(1e9);
   }
 
-  restart(): void {
+  restart(_level?: number): void {
     this.script.clear();
     this.fx.clear();
     this.meter.reset();

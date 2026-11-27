@@ -54,8 +54,23 @@ export const WORTH = { star: 1, gem: 3, hoop: 4 } as const;
 /** Spacing of stars along a trail, and along a path. */
 const SPACING = 44;
 const TABLE_STEP = 16;
-/** The smallest and biggest space left between one motif and the next. */
-const GAP: readonly [number, number] = [210, 330];
+/**
+ * What makes one rainbow's course different from another's, apart from the track under it.
+ */
+export interface Tuning {
+  /** How far along a ride, in units, the motifs have all been brought in. */
+  readonly fullRide: number;
+  /** The smallest and biggest space left between one motif and the next. */
+  readonly gap: readonly [number, number];
+  /** How many times more often than the first rainbow's the motifs that ask for more are made. */
+  readonly bold: number;
+}
+
+/** The first rainbow's: the one a child meets first. */
+export const FIRST: Tuning = { fullRide: 5200, gap: [210, 330], bold: 1 };
+
+/** The motifs that ask the most of a rider: a leap through a hoop, a heart, a step, a crown. */
+const ASKING: ReadonlySet<MotifName> = new Set<MotifName>(['hoop-sky', 'heart', 'double', 'crown']);
 
 /**
  * The motifs in the order they are first allowed, with how common each is once it is. `from` is how
@@ -70,9 +85,6 @@ const MOTIFS: readonly { readonly name: MotifName; readonly from: number; readon
   { name: 'double', from: 0.35, weight: 2 },
   { name: 'crown', from: 0.5, weight: 2 },
 ];
-
-/** How far along a ride, in units, the motifs have all been brought in. */
-const FULL_RIDE = 5200;
 
 export class Course {
   readonly stars: Star[] = [];
@@ -92,6 +104,7 @@ export class Course {
     private readonly track: Track,
     private readonly rng: Rng,
     start: number,
+    private readonly tuning: Tuning = FIRST,
   ) {
     this.paceFrom = start;
     this.ghost = new Runner(track, start);
@@ -108,7 +121,7 @@ export class Course {
     this.track.extend(to + 900);
     while (this.cursor < to) {
       const motif = this.choose(this.cursor);
-      this.cursor = this.place(motif, this.cursor) + this.rng.range(GAP[0], GAP[1]);
+      this.cursor = this.place(motif, this.cursor) + this.rng.range(this.tuning.gap[0], this.tuning.gap[1]);
     }
   }
 
@@ -202,12 +215,13 @@ export class Course {
 
   /** The next motif, never the one just made, and only those a rider this far along should meet. */
   private choose(x: number): MotifName {
-    const level = Math.min(1, Math.max(0, x / FULL_RIDE));
+    const level = Math.min(1, Math.max(0, x / this.tuning.fullRide));
     // The first three are always the gentlest, so the first thing she meets is stars to ride
     // through.
     if (this.made === null) return this.remember('trail');
     const open = MOTIFS.filter((m) => m.from <= level && m.name !== this.made);
-    const picked = this.rng.weighted(open, (m) => m.weight) ?? open[0]!;
+    const bold = this.tuning.bold;
+    const picked = this.rng.weighted(open, (m) => (ASKING.has(m.name) ? m.weight * bold : m.weight)) ?? open[0]!;
     return this.remember(picked.name);
   }
 

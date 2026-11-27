@@ -100,7 +100,7 @@ export class ToneMatrix extends Wonder {
   private plan!: Plan;
   private art!: Art;
   private sky!: Starfield;
-  private level: Quality = 2;
+  private drawn: Quality = 2;
 
   /** The part that is on the glass, and the parts the player has had on it since they began. */
   private active: PartId = 'melody';
@@ -186,7 +186,7 @@ export class ToneMatrix extends Wonder {
 
   override quality(level: Quality): void {
     super.quality(level);
-    this.level = level;
+    this.drawn = level;
   }
 
   /**
@@ -229,7 +229,7 @@ export class ToneMatrix extends Wonder {
   private reached(step: number): void {
     this.playhead = step;
     const rng = this.env.rng;
-    const bursts = this.level === 0 ? 8 : this.env.calm ? 10 : PER_BURST;
+    const bursts = this.drawn === 0 ? 8 : this.env.calm ? 10 : PER_BURST;
     for (const board of this.all()) {
       board.sweep[step] = 1;
       const rows = board.sequence.took(step);
@@ -417,7 +417,7 @@ export class ToneMatrix extends Wonder {
     for (const { x, y } of tiles) {
       if (painting) {
         board.popV[x * SIZE + y]! += 12;
-        board.sparks.burst(x + 0.5, y + 0.5, () => rng.next(), SPEED * 0.8, this.level === 0 ? 4 : 7);
+        board.sparks.burst(x + 0.5, y + 0.5, () => rng.next(), SPEED * 0.8, this.drawn === 0 ? 4 : 7);
       } else {
         this.puff(board, x, y);
       }

@@ -21,53 +21,147 @@ export interface Sky {
   sunY: number;
   /** The colour of the haze far away. */
   haze: RGB;
+  /** How many stars show, 0 to 1: none by day, all of them on a night. */
+  stars: number;
 }
 
-/** Morning, noon, the golden afternoon and sunset, which a ride moves through in that order. */
-const SKIES: readonly Sky[] = [
+/**
+ * The day a rainbow rides through: four skies it passes in order as she plays, and how soon its
+ * clouds turn to the light of evening.
+ */
+export interface SkySet {
+  readonly keys: readonly Sky[];
+  /** From when the clouds begin to turn to the evening's light, and when they are all in it. */
+  readonly evening: readonly [number, number];
+}
+
+const key = (top: RGB, mid: RGB, low: RGB, sun: RGB, sunY: number, haze: RGB, stars = 0): Sky => ({
+  top,
+  mid,
+  low,
+  sun,
+  sunY,
+  haze,
+  stars,
+});
+
+/**
+ * Ten days, one for each rainbow. The first is morning, noon, the golden afternoon and sunset,
+ * which is the day of the first rainbow as it always was.
+ */
+export const SKY_SETS: readonly SkySet[] = [
   {
-    top: [104, 186, 255],
-    mid: [172, 226, 255],
-    low: [255, 238, 224],
-    sun: [255, 246, 208],
-    sunY: 0.2,
-    haze: [236, 232, 250],
+    keys: [
+      key([104, 186, 255], [172, 226, 255], [255, 238, 224], [255, 246, 208], 0.2, [236, 232, 250]),
+      key([62, 156, 252], [136, 208, 255], [212, 244, 255], [255, 255, 238], 0.15, [214, 236, 255]),
+      key([98, 148, 238], [255, 214, 188], [255, 234, 190], [255, 228, 154], 0.3, [255, 226, 210]),
+      key([112, 96, 208], [255, 148, 172], [255, 206, 152], [255, 178, 122], 0.5, [255, 190, 190]),
+    ],
+    evening: [0.45, 0.9],
   },
+  // A rose and peach dawn that clears to blue.
   {
-    top: [62, 156, 252],
-    mid: [136, 208, 255],
-    low: [212, 244, 255],
-    sun: [255, 255, 238],
-    sunY: 0.15,
-    haze: [214, 236, 255],
+    keys: [
+      key([255, 170, 190], [255, 205, 185], [255, 240, 215], [255, 236, 190], 0.34, [255, 226, 226]),
+      key([120, 180, 255], [190, 226, 255], [255, 240, 226], [255, 248, 214], 0.2, [236, 236, 252]),
+      key([150, 150, 235], [255, 196, 200], [255, 226, 190], [255, 214, 150], 0.34, [255, 214, 214]),
+      key([96, 80, 180], [236, 120, 170], [255, 176, 140], [255, 150, 110], 0.52, [240, 170, 180]),
+    ],
+    evening: [0.5, 0.95],
   },
+  // A bright aqua noon.
   {
-    top: [98, 148, 238],
-    mid: [255, 214, 188],
-    low: [255, 234, 190],
-    sun: [255, 228, 154],
-    sunY: 0.3,
-    haze: [255, 226, 210],
+    keys: [
+      key([28, 150, 245], [110, 212, 255], [205, 248, 255], [255, 255, 240], 0.12, [200, 240, 255]),
+      key([20, 170, 230], [120, 226, 230], [220, 255, 236], [255, 252, 220], 0.16, [196, 248, 240]),
+      key([40, 140, 210], [255, 226, 170], [255, 238, 186], [255, 222, 140], 0.3, [255, 232, 200]),
+      key([60, 100, 190], [255, 170, 150], [255, 206, 150], [255, 170, 110], 0.5, [255, 196, 180]),
+    ],
+    evening: [0.5, 0.95],
   },
+  // The golden hour, honey and amber the whole way.
   {
-    top: [112, 96, 208],
-    mid: [255, 148, 172],
-    low: [255, 206, 152],
-    sun: [255, 178, 122],
-    sunY: 0.5,
-    haze: [255, 190, 190],
+    keys: [
+      key([90, 150, 230], [255, 222, 170], [255, 240, 190], [255, 230, 150], 0.3, [255, 230, 200]),
+      key([96, 130, 215], [255, 200, 140], [255, 224, 160], [255, 210, 120], 0.36, [255, 214, 170]),
+      key([130, 100, 200], [255, 160, 120], [255, 196, 130], [255, 180, 100], 0.46, [255, 190, 160]),
+      key([110, 70, 170], [240, 110, 120], [255, 150, 100], [255, 130, 80], 0.58, [240, 150, 140]),
+    ],
+    evening: [0.3, 0.8],
+  },
+  // A rose sunset that goes down to plum.
+  {
+    keys: [
+      key([150, 110, 215], [255, 160, 190], [255, 210, 170], [255, 190, 140], 0.46, [255, 200, 210]),
+      key([130, 90, 205], [250, 130, 175], [255, 190, 160], [255, 176, 130], 0.5, [250, 180, 200]),
+      key([100, 70, 180], [225, 110, 170], [255, 170, 150], [255, 150, 120], 0.55, [225, 160, 190]),
+      key([60, 44, 130], [160, 80, 160], [240, 130, 140], [255, 120, 120], 0.62, [190, 120, 170]),
+    ],
+    evening: [0.15, 0.7],
+  },
+  // A mint green morning.
+  {
+    keys: [
+      key([120, 220, 210], [190, 245, 225], [240, 255, 230], [255, 252, 214], 0.22, [226, 250, 240]),
+      key([80, 200, 230], [170, 238, 240], [226, 255, 244], [255, 255, 230], 0.16, [210, 248, 248]),
+      key([100, 170, 220], [255, 228, 190], [255, 244, 200], [255, 226, 156], 0.3, [255, 232, 214]),
+      key([90, 120, 200], [255, 176, 170], [255, 214, 160], [255, 180, 120], 0.5, [255, 200, 196]),
+    ],
+    evening: [0.5, 0.95],
+  },
+  // Lavender, a twilight that was always a little late.
+  {
+    keys: [
+      key([170, 150, 235], [225, 200, 250], [255, 226, 240], [255, 236, 230], 0.28, [236, 222, 252]),
+      key([140, 130, 230], [210, 180, 245], [250, 210, 236], [255, 226, 220], 0.32, [226, 206, 248]),
+      key([100, 96, 200], [200, 140, 220], [250, 180, 200], [255, 196, 190], 0.42, [210, 170, 226]),
+      key([60, 56, 150], [140, 96, 190], [220, 140, 180], [255, 170, 170], 0.56, [180, 140, 200]),
+    ],
+    evening: [0.1, 0.6],
+  },
+  // The night, with a moon and the first stars, and then all of them.
+  {
+    keys: [
+      key([40, 50, 130], [80, 90, 170], [150, 140, 200], [235, 240, 255], 0.22, [120, 130, 190], 0.5),
+      key([24, 32, 104], [56, 70, 150], [110, 110, 176], [244, 246, 255], 0.18, [100, 110, 176], 0.85),
+      key([18, 24, 90], [44, 56, 136], [96, 96, 164], [244, 246, 255], 0.2, [90, 100, 166], 1),
+      key([26, 26, 100], [70, 60, 150], [150, 100, 170], [255, 236, 230], 0.24, [130, 110, 180], 0.9),
+    ],
+    evening: [0, 0.2],
+  },
+  // A night with the green and the teal of the northern lights.
+  {
+    keys: [
+      key([16, 40, 96], [20, 100, 130], [60, 160, 150], [220, 255, 240], 0.2, [90, 160, 170], 0.7),
+      key([14, 30, 92], [30, 120, 140], [80, 180, 150], [226, 255, 244], 0.18, [90, 170, 170], 0.9),
+      key([24, 24, 100], [60, 100, 160], [120, 150, 180], [236, 248, 255], 0.2, [110, 150, 190], 1),
+      key([40, 24, 110], [110, 90, 180], [190, 130, 190], [255, 236, 240], 0.26, [160, 120, 190], 0.9),
+    ],
+    evening: [0, 0.25],
+  },
+  // A sunrise of gold that goes through a bright day to a violet evening.
+  {
+    keys: [
+      key([255, 150, 120], [255, 200, 140], [255, 240, 190], [255, 246, 200], 0.45, [255, 220, 190]),
+      key([255, 196, 130], [255, 226, 160], [255, 246, 200], [255, 250, 214], 0.3, [255, 232, 200]),
+      key([140, 190, 255], [255, 236, 200], [255, 250, 214], [255, 250, 220], 0.16, [236, 240, 250]),
+      key([160, 120, 235], [255, 170, 210], [255, 214, 170], [255, 190, 140], 0.4, [255, 205, 225]),
+    ],
+    evening: [0.6, 1],
   },
 ];
 
-/** The sky `u` of the way through a ride, from 0 (morning) to 1 (sunset). */
+/** The sky `u` of the way through a ride, from 0 (the start of its day) to 1 (the end). */
 function skyAt(
+  set: SkySet,
   u: number,
-  out: Sky = { top: [0, 0, 0], mid: [0, 0, 0], low: [0, 0, 0], sun: [0, 0, 0], sunY: 0, haze: [0, 0, 0] },
+  out: Sky = { top: [0, 0, 0], mid: [0, 0, 0], low: [0, 0, 0], sun: [0, 0, 0], sunY: 0, haze: [0, 0, 0], stars: 0 },
 ): Sky {
-  const f = clamp(u) * (SKIES.length - 1);
-  const i = Math.min(SKIES.length - 2, Math.floor(f));
-  const a = SKIES[i]!;
-  const b = SKIES[i + 1]!;
+  const keys = set.keys;
+  const f = clamp(u) * (keys.length - 1);
+  const i = Math.min(keys.length - 2, Math.floor(f));
+  const a = keys[i]!;
+  const b = keys[i + 1]!;
   const t = f - i;
   out.top = mix(a.top, b.top, t);
   out.mid = mix(a.mid, b.mid, t);
@@ -75,7 +169,13 @@ function skyAt(
   out.sun = mix(a.sun, b.sun, t);
   out.sunY = lerp(a.sunY, b.sunY, t);
   out.haze = mix(a.haze, b.haze, t);
+  out.stars = lerp(a.stars, b.stars, t);
   return out;
+}
+
+/** How much of the evening's light the clouds are in, 0 to 1, `u` of the way through a ride. */
+export function eveningAt(set: SkySet, u: number): number {
+  return clamp((u - set.evening[0]) / (set.evening[1] - set.evening[0]));
 }
 
 /**
@@ -174,12 +274,16 @@ export class DaySky {
   private readonly wisps: Variant[];
   private readonly islands: { readonly image: HTMLCanvasElement; readonly w: number; readonly h: number }[];
   private readonly hills: HTMLCanvasElement;
-  private readonly current: Sky = skyAt(0);
+  private readonly current: Sky = skyAt(SKY_SETS[0]!, 0);
+  private set: SkySet;
 
+  /** `day` is which of the ten days the rainbow rides through, counting from 0. */
   constructor(
     rng: Rng,
     private readonly view: View,
+    day = 0,
   ) {
+    this.set = SKY_SETS[day] ?? SKY_SETS[0]!;
     const cloud = (w: number, bumps = 6): Variant => cloudVariant(rng, w, bumps);
     this.layers = LAYERS.map((l) => ({
       factor: l.factor,
@@ -258,23 +362,65 @@ export class DaySky {
     });
   }
 
+  /**
+   * Gives the sky another of the ten days. The clouds and islands are the same on every day, so
+   * this costs nothing: it only changes the colours they are painted in.
+   */
+  use(day: number): void {
+    this.set = SKY_SETS[day] ?? SKY_SETS[0]!;
+  }
+
+  /** How much of the evening's light the clouds, the water and the rainbow are in at `u`. */
+  duskAt(u: number): number {
+    return eveningAt(this.set, u);
+  }
+
   /** Puts the sky on the screen. `u` is how far along her game is, 0 to 1. */
   paint(p: Painter, cam: Camera, u: number): Sky {
     const g = p.ctx;
     const { w, h } = this.view;
-    const sky = skyAt(u, this.current);
-    const dusk = clamp((u - 0.45) / 0.45);
+    const sky = skyAt(this.set, u, this.current);
+    const dusk = eveningAt(this.set, u);
     verticalGradient(g, 0, 0, w, h + 2, [
       [0, sky.top],
       [0.52, sky.mid],
       [0.94, sky.low],
     ]);
+    if (sky.stars > 0.02) this.paintStars(p, cam, sky.stars);
     this.paintSun(p, sky);
     this.paintFar(p, cam);
-    this.paintBirds(p, cam, sky);
+    // Birds are a thing of the day: they are not drawn against a night's stars.
+    if (sky.stars < 0.5) this.paintBirds(p, cam, sky);
     for (let i = 0; i < this.layers.length; i++) this.paintLayer(g, cam, this.layers[i]!, dusk, i);
     this.paintSea(g, cam, dusk);
     return sky;
+  }
+
+  /**
+   * The stars of a night: small points high in the sky, each always in the same place, that drift
+   * a very little with the camera and twinkle, or only shine when the effects are turned down.
+   */
+  private paintStars(p: Painter, cam: Camera, amount: number): void {
+    const g = p.ctx;
+    const { w, h } = this.view;
+    const shift = cam.x * 0.015;
+    // The row of stars is a little wider than the screen and wraps round, so it never runs out.
+    const span = w + 200;
+    for (let i = 0; i < 84; i++) {
+      const x = ((((hash(i, 40) * span - shift) % span) + span) % span) - 100;
+      const y = h * (0.02 + hash(i, 41) * 0.7) - cam.y * 0.01;
+      const size = 1.4 + hash(i, 42) * 2.2;
+      const twinkle = p.calm ? 1 : 0.65 + 0.35 * Math.sin(p.t * (1.2 + hash(i, 43) * 2.2) + i * 1.7);
+      g.fillStyle = css([255, 252, 232], amount * (0.5 + 0.5 * hash(i, 44)) * twinkle);
+      g.fillRect(x, y, size, size);
+      // Every seventh one is a bright one, with a cross of light through it.
+      if (i % 7 === 0) {
+        const reach = size * 3;
+        const mid = size / 2;
+        g.fillRect(x + mid - 0.5, y + mid - reach, 1, reach * 2);
+        g.fillRect(x + mid - reach, y + mid - 0.5, reach * 2, 1);
+      }
+    }
   }
 
   private paintSun(p: Painter, sky: Sky): void {
@@ -283,11 +429,13 @@ export class DaySky {
     const x = w * 0.78;
     const y = h * sky.sunY;
     g.globalCompositeOperation = 'lighter';
-    glowAt(g, x, y, Math.min(w, h * 2.2) * 0.9, sky.sun, 0.5);
-    glowAt(g, x, y, 150, lighten(sky.sun, 0.4), 0.7);
+    // On a night it is a moon: a smaller glow, and hardly any rays.
+    const night = sky.stars;
+    glowAt(g, x, y, Math.min(w, h * 2.2) * 0.9, sky.sun, 0.5 - 0.15 * night);
+    glowAt(g, x, y, 150 - 50 * night, lighten(sky.sun, 0.4), 0.7 - 0.2 * night);
     // Long soft rays that turn very slowly.
     const turn = p.t * 0.04;
-    g.fillStyle = css(sky.sun, p.calm ? 0.05 : 0.08);
+    g.fillStyle = css(sky.sun, (p.calm ? 0.05 : 0.08) * (1 - 0.8 * night));
     const reach = Math.max(w, h) * 1.1;
     for (let i = 0; i < 9; i++) {
       const a = turn + (i / 9) * TAU;

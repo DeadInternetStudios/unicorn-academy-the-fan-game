@@ -14,6 +14,7 @@ import { playerFor, type Skill } from './players';
  * so a game can be looked at, driven and measured in a real browser without the world behind it.
  * `window.lab` is how a test or a person drives it.
  *   ?game=sparkle-sky  ?look=blue  ?herd=wildstar,leaf  ?seed=7  ?calm=1  ?manual=1 (steps only when told)  ?quality=0|1|2
+ *   ?level=3 (for a game that has levels, the one it begins at)
  */
 
 const params = new URLSearchParams(location.search);
@@ -73,6 +74,7 @@ const wonder = createWonder(game, {
   calm,
   look: params.get('look') ?? 'red',
   herd,
+  ...(params.has('level') ? { level: Number(params.get('level')) } : {}),
   sound,
   from: { x: 0.5, y: 0.8 },
   onStar: (stars) => sound.mark(`star:${stars}`),
