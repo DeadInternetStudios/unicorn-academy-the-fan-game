@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Rng } from '../../../domain/rng';
 import { Course, type Group, type MotifName } from './course';
+import { levelOf } from './levels';
 import { CRUISE, FASTEST, GRAVITY, LEAP, MOST_BOOST, RIDE_HEIGHT, Runner, SLOWEST } from './runner';
 import { HIGHEST, LOWEST, Track } from './track';
 
@@ -407,5 +408,116 @@ describe('what hangs along the rainbow', () => {
     expect(c.stars.every((s) => s.x <= 3000)).toBe(true);
     c.forget(2900);
     expect(c.stars.every((s) => s.x >= 2400)).toBe(true);
+  });
+});
+
+describe('running into something soft', () => {
+  const flat = (): Track => {
+    const t = new Track(new Rng(1));
+    t.extend(8000);
+    return t;
+  };
+  /** A rider at `x` who has been riding at `speed` on the flat part of a rainbow. */
+  const rider = (speed = CRUISE): Runner => new Runner(flat(), 0, speed);
+
+  it('takes a fifth of her speed and no more, and never takes her below the slowest she slides', () => {
+    const r = rider(300);
+    r.bump();
+    // A fifth, written out here and not read from the constant, so changing the constant changes this.
+    expect(r.speed).toBeCloseTo(240, 6);
+    expect(r.vx).toBeCloseTo(240, 6);
+    const slow = rider(SLOWEST + 5);
+    slow.bump();
+    expect(slow.speed).toBe(SLOWEST);
+    const slowest = rider(SLOWEST - 20);
+    slowest.bump();
+    expect(slowest.speed).toBe(SLOWEST - 20);
+  });
+
+  it('is over in about a second: she is back to nearly her speed, and never stops on the way', () => {
+    // The same hill is ridden twice, once with a bump and once without, so what the hill does to
+    // her is the same for both and what is left is the bump.
+    const t = flat();
+    const bumped = new Runner(t, 0, CRUISE);
+    const free = new Runner(t, 0, CRUISE);
+    bumped.bump();
+    let lowest = 1;
+    const at: number[] = [];
+    for (let time = 0; time < 3; time += 1 / 60) {
+      bumped.step(1 / 60);
+      free.step(1 / 60);
+      lowest = Math.min(lowest, bumped.vx / free.vx);
+      if (Math.abs(time - 1) < 1 / 120) at.push(bumped.speed / free.speed);
+    }
+    expect(lowest).toBeGreaterThan(0.79);
+    expect(bumped.speed).toBeGreaterThanOrEqual(SLOWEST);
+    expect(at[0]!).toBeGreaterThan(0.93);
+    // All it costs her is a short way along the rainbow: about a fifth of a second of the ride.
+    const lost = free.x - bumped.x;
+    expect(lost).toBeGreaterThan(15);
+    expect(lost).toBeLessThan(80);
+  });
+
+  it('keeps her leap, her boost and her place: nothing else is taken from her', () => {
+    const r = rider();
+    r.speedUp(1);
+    r.tap();
+    r.step(1 / 60);
+    expect(r.grounded).toBe(false);
+    const { x, y, leaps, boost } = r;
+    r.bump();
+    expect(r.boost).toBe(boost);
+    expect(r.leaps).toBe(leaps);
+    expect(r.x).toBe(x);
+    expect(r.y).toBe(y);
+    expect(r.grounded).toBe(false);
+    r.tap();
+    let leap = 0;
+    for (let i = 0; i < 30 && leap === 0; i++) leap = r.step(1 / 60).leap;
+    expect(leap).toBe(2);
+  });
+
+  it('costs her about a third of a second on any hill of the ten rainbows, at any moment of the ride', () => {
+    // A pair of riders on the same hills, one bumped at a moment drawn from the ride, the other not.
+    const rng = new Rng(99);
+    let lowest = 1;
+    let behind = 0;
+    for (let n = 1; n <= 10; n++) {
+      for (let k = 0; k < 20; k++) {
+        const t = new Track(new Rng(rng.int(0x7fffffff)), levelOf(n).drama);
+        t.extend(20000);
+        const free = new Runner(t, -300, 190);
+        const bumped = new Runner(t, -300, 190);
+        const at = rng.range(2, 40);
+        for (let time = 0; time < at; time += 1 / 60) {
+          free.step(1 / 60);
+          bumped.step(1 / 60);
+        }
+        bumped.bump();
+        for (let i = 0; i < 180; i++) {
+          free.step(1 / 60);
+          bumped.step(1 / 60);
+          lowest = Math.min(lowest, bumped.vx / free.vx);
+          expect(bumped.speed).toBeGreaterThanOrEqual(Math.min(SLOWEST, free.speed) - 1e-9);
+        }
+        behind = Math.max(behind, free.x - bumped.x);
+      }
+    }
+    // Over a hill she keeps most of the speed the other rider has, and after three seconds is no
+    // more than 0.4 of a second behind: the cost of a bump at its worst.
+    expect(lowest).toBeGreaterThan(0.75);
+    expect(behind).toBeLessThan(100);
+    expect(behind).toBeGreaterThan(15);
+  });
+
+  it('can be done again and again without her ever being stopped, or unable to leap', () => {
+    const r = rider();
+    for (let i = 0; i < 40; i++) {
+      r.bump();
+      r.step(1 / 60);
+    }
+    expect(r.speed).toBeGreaterThanOrEqual(SLOWEST);
+    r.tap();
+    expect(r.step(1 / 60).leap).toBe(1);
   });
 });

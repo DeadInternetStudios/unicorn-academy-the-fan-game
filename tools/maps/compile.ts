@@ -352,6 +352,7 @@ function compileTiled(file: string, raw: unknown, ctx: CompileContext): { compil
   if (vistas.length > 1) errors.push(`${mapId}: a map has at most one vista, found ${vistas.length}`);
 
   crossCheck(logic.data, errors);
+  errors.push(...stonePictureProblems(logic.data, decor));
   const map: CompiledMap = {
     schemaVersion: 1,
     logic: logic.data,
@@ -396,6 +397,28 @@ export function stoneProblems(map: LogicMap): string[] {
       const length = Math.hypot(hop.at.x - at.x, hop.at.y - at.y);
       if (length > CONFIG.hop.reach)
         problems.push(`${name} hops ${Math.round(length)} units, over the ${CONFIG.hop.reach} a hop reaches`);
+    }
+  });
+  return problems;
+}
+
+/**
+ * What would draw a unicorn behind the picture of a stone she stands on, leaps to or has leapt from,
+ * as sentences. A stone is flat ground. Her feet are above its middle as she lands from the north
+ * and as she leaves to the north, and a picture on the layer of what stands, which sorts by feet, is
+ * drawn over her then.
+ */
+export function stonePictureProblems(map: LogicMap, decor: readonly Decor[]): string[] {
+  const field = map.stones;
+  if (!field) return [];
+  const problems: string[] = [];
+  field.spots.forEach((spot, i) => {
+    for (const d of decor) {
+      if (d.layer !== 'object-bases' && d.layer !== 'foreground') continue;
+      if (((d.x - spot.x) / spot.rx) ** 2 + ((d.y - spot.y) / spot.ry) ** 2 > 1) continue;
+      problems.push(
+        `${map.id}: ${d.sprite} at (${d.x}, ${d.y}) stands on stone ${i}, on the ${d.layer} layer: a stone's picture is flat, on ground-detail, or a unicorn hopping to it is drawn behind it`,
+      );
     }
   });
   return problems;

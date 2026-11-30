@@ -1,0 +1,7 @@
+## seeded defect: the river authored as it was before the fix (stones on object-bases, sorted by y)
+   run: vitest run tests/maps/river-stones.test.ts   (saved at the time, from .100x/must-not-break/stones-red.txt)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+FAIL  |unit| tests/maps/river-stones.test.ts > the herd crossing the river by its stones > never draws a unicorn behind the stone she stands on or hops to or from, going north from the garden bank
+AssertionError: seed 1: 308 of 623: expected [ …(5) ] to deeply equal []
+FAIL  |unit| tests/maps/river-stones.test.ts > the herd crossing the river by its stones > never draws a unicorn behind the stone she stands on or hops to or from, going south from the hall
+AssertionError: seed 1: 372 of 702: expected [ …(5) ] to deeply equal []

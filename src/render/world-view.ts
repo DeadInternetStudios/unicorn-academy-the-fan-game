@@ -8,7 +8,7 @@ import type { SeasonId } from '../shared/seasons';
 import { ActorView, seatOf } from './actor-view';
 import { CanopyFader } from './canopy';
 import { type Bounds, Culler } from './cull';
-import { DEPTH, flatDepth, standingDepth } from './depth';
+import { DEPTH, decorDepth, flatDepth, standingDepth } from './depth';
 import { ExitView } from './exit-view';
 import { fineDrawable, withFine } from './fine';
 import { npcTexture, unicornTexture } from './keys';
@@ -49,20 +49,6 @@ interface PropView {
   /** Whether the body is a tree whose crown fades, which then owns the body's alpha. */
   canopied: boolean;
 }
-
-const depthOf = (d: Decor): number => {
-  const y = d.y + (d.depthBias ?? 0);
-  switch (d.layer) {
-    case 'backdrop':
-      return flatDepth(DEPTH.backdrop, y);
-    case 'ground-detail':
-      return flatDepth(DEPTH.groundDetail, y);
-    case 'object-bases':
-      return standingDepth(d.y, d.depthBias ?? 0);
-    case 'foreground':
-      return DEPTH.foreground + y;
-  }
-};
 
 /** A small stable number per position, so neighbouring animated flowers do not move in step. */
 const phaseOf = (x: number, y: number): number =>
@@ -117,7 +103,7 @@ export class WorldView {
 
   private addDecor(d: Decor): void {
     const sprite = this.sprites.get(d.sprite);
-    const image = this.sprites.make(this.scene, d.sprite, d.x, d.y).setDepth(depthOf(d));
+    const image = this.sprites.make(this.scene, d.sprite, d.x, d.y).setDepth(decorDepth(d));
     this.owned.push(image);
     this.culler?.add(image, this.sprites.reach(d.sprite, d.x, d.y));
     if (sprite.shadow) {

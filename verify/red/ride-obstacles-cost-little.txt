@@ -1,0 +1,28 @@
+## seeded defect: every gap has an obstacle in it, and they stand as close as a leap and a half
+   in src/wonder/games/ride/levels.ts: 'const FIRST_CHANCE = 0.45;' -> 'const FIRST_CHANCE = 1;'
+   run: vitest run src/wonder/games/ride/levels.test.ts -t a ride on each of the ten rainbows
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+FAIL  |unit| src/wonder/games/ride/levels.test.ts > a ride on each of the ten rainbows > is hardly slower for one who knows the game either, over many seeds: such a rider chains every shape of stars by its timing, so a bump it cannot hurdle breaks a chain
+AssertionError: rainbow 3: 34.1 s with, 29.6 s without: expected 1.1526790948528487 to be less than 1.12
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed | 25 skipped (31)
+
+## seeded defect: every gap has an obstacle in it (the density test)
+   in src/wonder/games/ride/levels.ts: 'const FIRST_CHANCE = 0.45;' -> 'const FIRST_CHANCE = 1;'
+   run: vitest run src/wonder/games/ride/levels.test.ts -t are met all along
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+FAIL  |unit| src/wonder/games/ride/levels.test.ts > the obstacles on the ten rainbows > are met all along the ride: every rainbow has six to eleven in each ten thousand units, and the last as many as the first
+AssertionError: rainbow 1: 16.9,16.7,16.3,16.2,16.1,15.4,15.2,14.2,12.6,11.3: expected 16.915493064568267 to be less than 11
+ Test Files  1 failed (1)
+      Tests  1 failed | 30 skipped (31)
+
+
+## seeded defect: the rainbows from the seventh on lay an obstacle in every gap that has room (the chance goes to 1 from the seventh), so the rider who knows the game loses far more of the ride there than on the rainbows that were tested before
+   in src/wonder/games/ride/levels.ts: 'obstacles: { chance: Math.round((FIRST_CHANCE + MORE_OFTEN * k) * 100) / 100, kinds: kindsOf(n) },' -> 'obstacles: { chance: n >= 7 ? 1 : Math.round((FIRST_CHANCE + MORE_OFTEN * k) * 100) / 100, kinds: kindsOf(n) },'
+   run: vitest run src/wonder/games/ride/levels.test.ts -t 'is hardly slower for one who knows the game'
+× is hardly slower for one who knows the game either, over many seeds: such a rider chains every shape of stars by its timing, so a bump it cannot hurdle breaks a chain 5180ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+FAIL  |unit| src/wonder/games/ride/levels.test.ts > a ride on each of the ten rainbows > is hardly slower for one who knows the game either, over many seeds: such a rider chains every shape of stars by its timing, so a bump it cannot hurdle breaks a chain
+AssertionError: rainbow 7: 41.5 s with, 35.6 s without: expected 1.1635981062598573 to be less than 1.12
+Test Files  1 failed (1)
+Tests  1 failed | 33 skipped (34)

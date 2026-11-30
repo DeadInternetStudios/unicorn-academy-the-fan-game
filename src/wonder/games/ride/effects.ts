@@ -5,6 +5,7 @@ import { gemImage, pictureOfStone } from '../../engine/gems';
 import type { Particles } from '../../engine/particles';
 import { scaleNote } from '../../music';
 import type { WonderSound } from '../../sound';
+import type { ObstacleKind } from './obstacles';
 
 /** What the game lets its effects do to the whole screen. */
 export interface Feel {
@@ -98,6 +99,117 @@ export class Effects {
       });
     }
     if (force > 0.45) this.feel.shake(0.8 * force);
+  }
+
+  /**
+   * She runs into an obstacle, a little. It is a soft crash: a puff, a small sound of what it was
+   * made of, a nudge of the picture, and nothing more. `dir` is which way she was going.
+   */
+  bump(kind: ObstacleKind, x: number, y: number, dir: number, tint: number): void {
+    const { fx, rng } = this;
+    const pan = this.pan(x);
+    const color = RAINBOW[((tint % RAINBOW.length) + RAINBOW.length) % RAINBOW.length]!;
+    this.sound.fx('thud', { size: 0.3, gain: 0.4, pan });
+    if (kind === 'cloud') this.sound.fx('poof', { size: 0.6, gain: 0.7, pan });
+    else if (kind === 'gumdrop') this.sound.fx('boing', { pitch: -4, size: 0.4, gain: 0.55, pan });
+    else this.sound.note('glass', scaleNote(72, 1 + (tint % 5)), { pan, gain: 0.6 });
+    // The puffs are flung back and up, the way a thing that is run into throws what it is made of.
+    for (let i = 0; i < fx.count(9); i++) {
+      const up = -rng.range(30, 120);
+      fx.emit({
+        x: x + rng.range(-14, 14),
+        y: y + rng.range(-8, 8),
+        vx: -dir * rng.range(10, 110) + rng.range(-40, 40),
+        vy: up,
+        life: rng.range(0.4, 0.75),
+        size: rng.range(10, 17),
+        size1: rng.range(20, 30),
+        color: kind === 'crystal' ? lighten(color, 0.55) : COLORS.white,
+        color1: kind === 'crystal' ? color : lighten(color, 0.35),
+        shape: 'dot',
+        alpha: 0.7,
+        drag: 2.2,
+        gravity: 50,
+        add: false,
+      });
+    }
+    for (let i = 0; i < fx.count(8); i++) {
+      const a = -Math.PI / 2 + rng.range(-1.2, 1.2) - dir * 0.5;
+      const sp = rng.range(60, 150);
+      fx.emit({
+        x,
+        y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        life: rng.range(0.4, 0.8),
+        size: rng.range(8, 13),
+        size1: 2,
+        color: lighten(color, 0.5),
+        color1: color,
+        shape: i % 3 === 0 ? 'star4' : 'spark',
+        drag: 2.2,
+        gravity: 90,
+        twinkle: 9,
+      });
+    }
+    fx.emit({
+      x,
+      y,
+      life: 0.35,
+      size: 14,
+      size1: 70,
+      color: lighten(color, 0.5),
+      shape: 'ring',
+      width: 2.4,
+      alpha: 0.7,
+    });
+    this.feel.shake(0.5);
+  }
+
+  /**
+   * She has leapt over an obstacle without a touch. Sparks of the rainbow's colours rise from its
+   * top, a ring in its own colour opens, and a soft chime answers, a third of a star's bell. No shake, no flash
+   * and nothing counted: it shows she did it, and stays smaller than the crash it was not.
+   */
+  cleared(x: number, y: number, tint: number): void {
+    const { fx, rng } = this;
+    const pan = this.pan(x);
+    const color = RAINBOW[((tint % RAINBOW.length) + RAINBOW.length) % RAINBOW.length]!;
+    this.sound.note('chime', scaleNote(84, 1 + (tint % 5)), { pan, gain: 0.28 });
+    // Drawn as colour and not as light: light added to a pale day sky is white on white, and gone.
+    // Each spark is another colour of the rainbow, so some of them stand out on any sky.
+    for (let i = 0; i < fx.count(9); i++) {
+      const c = RAINBOW[(tint + i * 2) % RAINBOW.length]!;
+      const star = i % 2 === 0;
+      fx.emit({
+        x: x + rng.range(-20, 20),
+        y: y + rng.range(-4, 4),
+        vx: rng.range(-40, 40),
+        vy: -rng.range(50, 120),
+        life: rng.range(0.5, 0.85),
+        size: star ? rng.range(18, 26) : rng.range(8, 12),
+        size1: star ? 6 : 3,
+        color: c,
+        color1: lighten(c, 0.35),
+        shape: star ? 'star4' : 'dot',
+        drag: 2.2,
+        gravity: 20,
+        twinkle: 9,
+        add: false,
+      });
+    }
+    fx.emit({
+      x,
+      y,
+      life: 0.3,
+      size: 10,
+      size1: 44,
+      color,
+      shape: 'ring',
+      width: 3,
+      alpha: 0.9,
+      add: false,
+    });
   }
 
   /** She runs over the top of a hill fast enough to leave it. */

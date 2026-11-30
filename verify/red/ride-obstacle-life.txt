@@ -1,0 +1,41 @@
+## seeded defect: a bump is counted again every step she stays in it
+   edit: 'if (o.state === 'ahead' && touches(this.track, o, x, y)) {' -> 'if (touches(this.track, o, x, y)) {'
+Model one cloud on the rainbow slide, ridden past from 0 to 1500 units. 675 states, 16371 transitions, deepest path 27.
+Exhaustive. Every reachable state was visited, so a pass is a proof for this model and these bounds.
+FAIL  inv:it-is-counted-once. it was reported twice (and 252 more). Steps: ride([10,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([10,0]).
+FAIL  inv:an-hit-is-reported-as-hit-and-a-cleared-as-cleared. its state and its report differ (and 193 more). Steps: ride([10,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([10,0]).
+FAIL  post:ride. a hit obstacle changed to hit or was counted again (and 380 more). Steps: ride([10,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([10,0]).
+
+## seeded defect: getting past ignores her body, so it is decided late
+   edit: 'x > o.x + o.half + BODY) {' -> 'x > o.x + o.half) {'
+Model one cloud on the rainbow slide, ridden past from 0 to 1500 units. 488 states, 11696 transitions, deepest path 28.
+Exhaustive. Every reachable state was visited, so a pass is a proof for this model and these bounds.
+FAIL  inv:a-cleared-one-was-never-touched. it is cleared and she had touched it (and 55 more). Steps: ride([50,0]), ride([50,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,25]), ride([60,25]), ride([10,0]).
+FAIL  inv:a-touch-is-a-bump. she touched it and it is not hit (and 55 more). Steps: ride([50,0]), ride([50,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,25]), ride([60,25]), ride([10,0]).
+FAIL  post:ride. from ahead at x=940, feet 25 up, it should be ahead and is cleared (and 20 more). Steps: ride([50,0]), ride([50,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,25]), ride([60,25]).
+
+## seeded defect: letting go is too eager: what is 20 units behind her goes
+   edit: 'o.x >= x - 500' -> 'o.x >= x - 20'
+Model one cloud on the rainbow slide, ridden past from 0 to 1500 units. 930 states, 22242 transitions, deepest path 28.
+Exhaustive. Every reachable state was visited, so a pass is a proof for this model and these bounds.
+FAIL  inv:nothing-near-or-fresh-is-let-go. an obstacle near her or still fresh was let go (and 427 more). Steps: ride([50,0]), ride([50,0]), ride([50,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), forget.
+FAIL  post:forget. an obstacle near her or still fresh was let go (and 155 more). Steps: ride([50,0]), ride([50,0]), ride([50,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), forget.
+FAIL  live:every-obstacle-is-decided. from {"x":0,"st":"ahead","age":0,"touched":false,"gone":false,"hitReports":0,"passReports":0} the run can stay away from to forever. It gets stuck at {"x":1500,"st":"ahead","age":0,"touched":false,"gone":true,"hitReports":0,"passReports":0}. Steps: ride([50,0]), ride([50,0]), ride([50,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,25]), ride([60,25]), forget, ride([50,0]), ride([50,0]), ride([50,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]).
+
+## seeded defect: the graze is lost: any feet lower than its top touch it
+   edit: 'return y + FEET > top + GRACE;' -> 'return y + FEET > top;'
+Model one cloud on the rainbow slide, ridden past from 0 to 1500 units. 683 states, 16571 transitions, deepest path 26.
+Exhaustive. Every reachable state was visited, so a pass is a proof for this model and these bounds.
+FAIL  inv:a-bump-was-a-touch. it burst and she had not touched it (and 200 more). Steps: ride([10,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,25]).
+FAIL  post:ride. from ahead at x=850, feet 25 up, it should be ahead and is hit (and 43 more). Steps: ride([10,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,25]).
+
+## seeded defect: a cleared one is bumped after the fact: pass marks the hit one cleared too
+   edit: 'if (o.state === 'ahead' && x > o.x + o.half + BODY) {' -> 'if (x > o.x + o.half + BODY) {'
+Model one cloud on the rainbow slide, ridden past from 0 to 1500 units. 772 states, 17872 transitions, deepest path 32.
+Exhaustive. Every reachable state was visited, so a pass is a proof for this model and these bounds.
+FAIL  inv:a-cleared-one-was-never-touched. it is cleared and she had touched it (and 419 more). Steps: ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]).
+FAIL  inv:a-touch-is-a-bump. she touched it and it is not hit (and 419 more). Steps: ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]).
+FAIL  inv:it-is-counted-once. it was reported twice (and 553 more). Steps: ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]).
+FAIL  inv:an-hit-is-reported-as-hit-and-a-cleared-as-cleared. its state and its report differ (and 431 more). Steps: ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([10,0]).
+FAIL  post:ride. a hit obstacle changed to cleared or was counted again (and 1733 more). Steps: ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]), ride([60,0]).
+

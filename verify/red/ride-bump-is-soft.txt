@@ -1,0 +1,35 @@
+## seeded defect: a bump takes half her speed: she keeps half
+   in src/wonder/games/ride/runner.ts: 'const BUMP_KEEP = 0.8;' -> 'const BUMP_KEEP = 0.5;'
+   run: vitest run src/wonder/games/ride/ride.test.ts -t running into something soft
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+FAIL  |unit| src/wonder/games/ride/ride.test.ts > running into something soft > takes a fifth of her speed and no more, and never takes her below the slowest she slides
+AssertionError: expected 150 to be close to 240, received difference is 90, but expected 5e-7
+FAIL  |unit| src/wonder/games/ride/ride.test.ts > running into something soft > is over in about a second: she is back to nearly her speed, and never stops on the way
+AssertionError: expected 0.61 to be greater than 0.79
+FAIL  |unit| src/wonder/games/ride/ride.test.ts > running into something soft > costs her about a third of a second on any hill of the ten rainbows, at any moment of the ride
+AssertionError: expected 0.5059232997295984 to be greater than 0.75
+ Test Files  1 failed (1)
+      Tests  3 failed | 2 passed | 24 skipped (29)
+
+## seeded defect: a bump takes her boost and her leap with it
+   in src/wonder/games/ride/runner.ts: 'bump(): void {' -> 'bump(): void { this.boost = 0; this.leaps = 0;'
+   run: vitest run src/wonder/games/ride/ride.test.ts -t running into something soft
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+FAIL  |unit| src/wonder/games/ride/ride.test.ts > running into something soft > keeps her leap, her boost and her place: nothing else is taken from her
+AssertionError: expected +0 to be 0.993 // Object.is equality
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 passed | 24 skipped (29)
+
+## seeded defect: a bump is a stop: speed and her horizontal speed go to nothing
+   in src/wonder/games/ride/runner.ts: 'const slower = (v: number): number => Math.max(Math.min(v, SLOWEST), v * BUMP_KEEP);' -> 'const slower = (_v: number): number => 0;'
+   run: vitest run src/wonder/games/ride/ride.test.ts -t running into something soft
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+FAIL  |unit| src/wonder/games/ride/ride.test.ts > running into something soft > takes a fifth of her speed and no more, and never takes her below the slowest she slides
+AssertionError: expected +0 to be close to 240, received difference is 240, but expected 5e-7
+FAIL  |unit| src/wonder/games/ride/ride.test.ts > running into something soft > is over in about a second: she is back to nearly her speed, and never stops on the way
+AssertionError: expected 0.6 to be greater than 0.79
+FAIL  |unit| src/wonder/games/ride/ride.test.ts > running into something soft > costs her about a third of a second on any hill of the ten rainbows, at any moment of the ride
+AssertionError: expected 0.37489872857308804 to be greater than 0.75
+ Test Files  1 failed (1)
+      Tests  3 failed | 2 passed | 24 skipped (29)
+

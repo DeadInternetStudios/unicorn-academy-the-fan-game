@@ -1,0 +1,9 @@
+## seeded defect: the first gap with room is left to the dice like every other, so a ride can start with none for a long while
+   in src/wonder/games/ride/obstacles.ts: '(roll >= chance && !first)' -> 'roll >= chance'
+   run: ./node_modules/.bin/vitest run src/wonder/games/ride/obstacles.test.ts -t 'first gap that has room'
+× puts one in the first gap that has room whatever the dice say, so a ride never starts with none 9ms
+Test Files  1 failed (1)
+Tests  1 failed | 17 skipped (18)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+FAIL  |unit| src/wonder/games/ride/obstacles.test.ts > laying obstacles > puts one in the first gap that has room whatever the dice say, so a ride never starts with none
+AssertionError: seed 1: expected 0 to be greater than or equal to 1

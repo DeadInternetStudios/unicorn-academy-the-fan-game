@@ -1,0 +1,65 @@
+## seeded defect: the clean leap goes back to what it was: 5 small pale sparks drawn as added light and no sound, so a child neither sees nor hears that she cleared it
+   in src/wonder/games/ride/effects.ts: 'this.sound.note('chime', scaleNote(84, 1 + (tint % 5)), { pan, gain: 0.28 });' -> 'void pan;'
+   in src/wonder/games/ride/effects.ts: 'for (let i = 0; i < fx.count(9); i++) {
+      const c = RAINBOW[(tint + i * 2) % RAINBOW.length]!;' -> 'for (let i = 0; i < fx.count(5); i++) {
+      const c = RAINBOW[(tint + i * 2) % RAINBOW.length]!;'
+   in src/wonder/games/ride/effects.ts: 'twinkle: 9,
+        add: false,
+      });
+    }
+    fx.emit({
+      x,
+      y,
+      life: 0.3,
+      size: 10,' -> 'twinkle: 9,
+        add: true,
+      });
+    }
+    fx.emit({
+      x,
+      y,
+      life: 0.3,
+      size: 10,'
+   run: ./node_modules/.bin/vitest run src/wonder/games/ride/effects.test.ts
+× is seen and heard as much as a star is, and is not a crash 6ms
+Test Files  1 failed (1)
+Tests  1 failed | 1 passed (2)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+FAIL  |unit| src/wonder/games/ride/effects.test.ts > what a clean leap shows and sounds like > is seen and heard as much as a star is, and is not a crash
+AssertionError: expected 5 to be greater than or equal to 7
+
+## seeded defect: the clean leap makes no sound, so a child hears nothing when she clears one
+   in src/wonder/games/ride/effects.ts: 'this.sound.note('chime', scaleNote(84, 1 + (tint % 5)), { pan, gain: 0.28 });' -> 'void pan;'
+   run: ./node_modules/.bin/vitest run src/wonder/games/ride/effects.test.ts
+× is seen and heard as much as a star is, and is not a crash 8ms
+Test Files  1 failed (1)
+Tests  1 failed | 1 passed (2)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+FAIL  |unit| src/wonder/games/ride/effects.test.ts > what a clean leap shows and sounds like > is seen and heard as much as a star is, and is not a crash
+AssertionError: expected [] to have a length of 1 but got +0
+
+## seeded defect: the clean leap's sparks go back to added light, white on white on a pale day sky
+   in src/wonder/games/ride/effects.ts: 'twinkle: 9,
+        add: false,
+      });
+    }
+    fx.emit({
+      x,
+      y,
+      life: 0.3,
+      size: 10,' -> 'twinkle: 9,
+        add: true,
+      });
+    }
+    fx.emit({
+      x,
+      y,
+      life: 0.3,
+      size: 10,'
+   run: ./node_modules/.bin/vitest run src/wonder/games/ride/effects.test.ts
+× is seen and heard as much as a star is, and is not a crash 43ms
+Test Files  1 failed (1)
+Tests  1 failed | 1 passed (2)
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+FAIL  |unit| src/wonder/games/ride/effects.test.ts > what a clean leap shows and sounds like > is seen and heard as much as a star is, and is not a crash
+AssertionError: expected true to be false // Object.is equality

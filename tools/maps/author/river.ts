@@ -249,10 +249,12 @@ export function authorRiver(): {
   ] as const)
     sc.add(x, y, r);
 
-  // The stones themselves
+  // The stones themselves. A stone is flat ground, drawn under every foot: on the layer of what
+  // stands, a unicorn leaping to the stone from the north, or off it to the north, would be drawn
+  // behind its picture for as long as her feet were above its middle.
   for (const s of stones) {
     sc.add(s.x, s.y, 40);
-    b.place(`sh-stone-${s.n}`, s.x, s.y);
+    b.place(`sh-stone-${s.n}`, s.x, s.y, 'ground-detail');
   }
   const onWayOfStones = (x: number, y: number, margin: number): boolean =>
     stones.some((s) => Math.hypot(s.x - x, s.y - y) < margin) ||

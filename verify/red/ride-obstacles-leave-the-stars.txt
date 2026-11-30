@@ -1,0 +1,9 @@
+## seeded defect: laying an obstacle draws from the stream that hangs the stars
+   in src/wonder/games/ride/course.ts: 'this.bumps?.furnish(...this.reach(stars, hoops, end));' -> 'this.bumps?.furnish(...this.reach(stars, hoops, end)); if (this.bumps?.list.length) this.rng.next();'
+   run: vitest run src/wonder/games/ride/levels.test.ts -t never move a star or a hoop
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+FAIL  |unit| src/wonder/games/ride/levels.test.ts > the obstacles on the ten rainbows > never move a star or a hoop: a rainbow hangs its stars where it always did, with or without them
+AssertionError: level 1 seed 1: expected [ { x: 340, …(5) }, …(169) ] to deeply equal [ { x: 340, …(5) }, …(186) ]
+ Test Files  1 failed (1)
+      Tests  1 failed | 30 skipped (31)
+

@@ -1,5 +1,6 @@
 import type { Rng } from '../../../domain/rng';
 import { TAU } from '../../engine/ease';
+import { type Obstacle, type ObstacleSpec, Obstacles } from './obstacles';
 import { RIDE_HEIGHT, Runner } from './runner';
 import type { Track } from './track';
 
@@ -7,7 +8,9 @@ import type { Track } from './track';
  * What hangs along the rainbow for her to gather: stars to ride through, arcs of stars to leap for,
  * hoops that make her fast, and shapes of stars high over the hills for a rider who steps off the
  * air. Each is a motif, placed where a rider could really get it, because the path of a leap is
- * worked out with the same rules she rides by.
+ * worked out with the same rules she rides by. Between the motifs, in the gaps, stand the
+ * obstacles of `Obstacles`: soft things to leap over, or to bump into a little and ride on from.
+ * They are laid from a random stream of their own, so they never change where a star hangs.
  */
 
 export interface Pt {
@@ -86,6 +89,8 @@ const MOTIFS: readonly { readonly name: MotifName; readonly from: number; readon
   { name: 'crown', from: 0.5, weight: 2 },
 ];
 
+const NONE: readonly Obstacle[] = [];
+
 export class Course {
   readonly stars: Star[] = [];
   readonly hoops: Hoop[] = [];
@@ -99,15 +104,43 @@ export class Course {
   private readonly flat: boolean[] = [];
   private paceFrom: number;
   private made: MotifName | null = null;
+  /** What stands in the gaps, or null on a rainbow that has none. */
+  private readonly bumps: Obstacles | null;
 
+  /**
+   * `obstacles` is what stands in the gaps between the motifs, with the seed of its own stream. The
+   * stars and hoops are laid from `rng` as they always were, and the same with or without them.
+   */
   constructor(
     private readonly track: Track,
     private readonly rng: Rng,
     start: number,
     private readonly tuning: Tuning = FIRST,
+    obstacles: ObstacleSpec | null = null,
   ) {
     this.paceFrom = start;
     this.ghost = new Runner(track, start);
+    this.bumps = obstacles && new Obstacles(track, obstacles);
+  }
+
+  /** What stands on the rainbow for her to leap over or bump into, from the near end to the far. */
+  get obstacles(): readonly Obstacle[] {
+    return this.bumps?.list ?? NONE;
+  }
+
+  /** The obstacle that a rider at (`x`, `y`) has just run into, or null. It is hit once. */
+  hit(x: number, y: number): Obstacle | null {
+    return this.bumps?.hit(x, y) ?? null;
+  }
+
+  /** The obstacle she has just got past without touching it, or null. */
+  passed(x: number): Obstacle | null {
+    return this.bumps?.pass(x) ?? null;
+  }
+
+  /** Lets the time go by for the obstacles that have burst. */
+  update(dt: number): void {
+    this.bumps?.update(dt);
   }
 
   /** Where the next motif will begin. */
@@ -121,8 +154,31 @@ export class Course {
     this.track.extend(to + 900);
     while (this.cursor < to) {
       const motif = this.choose(this.cursor);
-      this.cursor = this.place(motif, this.cursor) + this.rng.range(this.tuning.gap[0], this.tuning.gap[1]);
+      const stars = this.stars.length;
+      const hoops = this.hoops.length;
+      const end = this.place(motif, this.cursor);
+      this.bumps?.furnish(...this.reach(stars, hoops, end));
+      this.cursor = end + this.rng.range(this.tuning.gap[0], this.tuning.gap[1]);
     }
+  }
+
+  /**
+   * How far left and right the motif just placed reaches: where a leap for it begins, its stars from
+   * `stars` on, its hoops, and its end.
+   */
+  private reach(stars: number, hoops: number, end: number): [number, number] {
+    let left = this.groups[this.groups.length - 1]?.x ?? end;
+    let right = end;
+    for (let i = stars; i < this.stars.length; i++) {
+      left = Math.min(left, this.stars[i]!.x);
+      right = Math.max(right, this.stars[i]!.x);
+    }
+    for (let i = hoops; i < this.hoops.length; i++) {
+      const h = this.hoops[i]!;
+      left = Math.min(left, h.x - h.radius * 0.45);
+      right = Math.max(right, h.x + h.radius * 0.45);
+    }
+    return [left, right];
   }
 
   /** Takes a star. Returns the group's bonus if that was the last of its group, and 0 if not. */
@@ -150,6 +206,7 @@ export class Course {
     retain(this.stars, (s) => s.x >= x - 500);
     retain(this.hoops, (h) => h.x >= x - 500);
     retain(this.groups, (g) => g.x >= x - 1400);
+    this.bumps?.forget(x);
     // The ghost's table is kept only as far back as a motif could still ask.
     const behind = Math.floor((x - 900 - this.paceFrom) / TABLE_STEP);
     if (behind > 64) {
@@ -166,6 +223,7 @@ export class Course {
   cut(x: number): void {
     retain(this.stars, (s) => s.x <= x);
     retain(this.hoops, (h) => h.x <= x);
+    this.bumps?.cut(x);
     this.cursor = Infinity;
   }
 
@@ -174,6 +232,7 @@ export class Course {
     this.stars.length = 0;
     this.hoops.length = 0;
     this.groups.length = 0;
+    this.bumps?.clear();
     this.cursor = start + 340;
     this.pace.length = 0;
     this.flat.length = 0;

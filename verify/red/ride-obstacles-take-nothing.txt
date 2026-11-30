@@ -1,0 +1,11 @@
+## seeded defect: a bump also puts out the stars in the next 300 units ahead of her, so running into an obstacle takes some of what she would have gathered
+   in src/wonder/games/ride/course.ts: 'return this.bumps?.hit(x, y) ?? null;' -> 'const o = this.bumps?.hit(x, y) ?? null;
+    if (o) for (const s of this.stars) if (!s.taken && s.x > x && s.x < x + 300) s.taken = true;
+    return o;'
+   run: vitest run src/wonder/games/ride/levels.test.ts -t 'take nothing from the meter'
+× take nothing from the meter: the same ride with and without them is worth the same, give or take the stars a slowed rider meets sooner or later 288ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+FAIL  |unit| src/wonder/games/ride/levels.test.ts > the obstacles on the ten rainbows > take nothing from the meter: the same ride with and without them is worth the same, give or take the stars a slowed rider meets sooner or later
+AssertionError: rainbow 1, idle, seed 1: expected 5 to be less than or equal to 1
+Test Files  1 failed (1)
+Tests  1 failed | 33 skipped (34)

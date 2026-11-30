@@ -25,6 +25,8 @@ const BOOST_SPEED = 190;
 /** How fast a boost fades, as a share of a full one each second. */
 const BOOST_FADE = 0.42;
 export const MOST_BOOST = 1.6;
+/** How much of her speed she keeps when she runs into something: she is slowed by a fifth. */
+const BUMP_KEEP = 0.8;
 
 export const GRAVITY = 950;
 export const LEAP = 440;
@@ -97,12 +99,28 @@ export class Runner {
     return this.track.heightAt(this.x) - this.y;
   }
 
+  /** She is coming down, and is only a short way above the rainbow: a tap now leaps on landing. */
+  get landing(): boolean {
+    return !this.grounded && this.vy > 0 && this.lift < RIDE_HEIGHT + 40;
+  }
+
   /**
    * A finger went down. She leaps now if she can, and if she cannot a moment ago or a moment from
    * now still counts.
    */
   tap(): void {
     this.wanted = BUFFER;
+  }
+
+  /**
+   * She has run into something soft. She loses a fifth of her speed, never down to less than she
+   * can slide at, and the pull to the speed she wants brings it back in about a second. Nothing
+   * else changes: she keeps her leap, her boost and her place on the rainbow.
+   */
+  bump(): void {
+    const slower = (v: number): number => Math.max(Math.min(v, SLOWEST), v * BUMP_KEEP);
+    this.speed = slower(this.speed);
+    this.vx = slower(this.vx);
   }
 
   /** Gives her a boost of this much. */

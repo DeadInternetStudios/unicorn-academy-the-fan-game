@@ -17,6 +17,8 @@ import { History, newPose } from './ride/history';
 import { Journey, newSpot, PLAN, SPACING, settle } from './ride/journey';
 import { BAND, Lagoon } from './ride/lagoon';
 import { LEVELS, levelOf } from './ride/levels';
+import { paintObstacle } from './ride/obstacle-art';
+import { bumpMotion, type Obstacle, obstacleSeed, SURFACE } from './ride/obstacles';
 import { type Beat, Pilot } from './ride/pilot';
 import { paintHoop, Ribbon } from './ride/ribbon';
 import { Eye, newShot, Rig } from './ride/rig';
@@ -51,7 +53,9 @@ export type Place = 'ride' | 'finale' | 'lagoon';
  * A ride down a rainbow. She slides and leaps over hills of colour through a sky that goes from
  * morning to sunset as she plays, gathers stars, rides through hoops that make her fast, and her
  * friends follow in a line behind. Nothing can go wrong: any tap is a leap, the rainbow is always
- * under her, and every star she misses is another one a moment later. The fifth star lifts the
+ * under her, and every star she misses is another one a moment later. Soft things stand on the
+ * rainbow too (see `ride/obstacles.ts`) and a leap goes over them; one she runs into only squashes,
+ * puffs and slows her for about a second, and takes nothing from her. The fifth star lifts the
  * rainbow into a loop and a ramp, she leaps across the sky and lands in a pool of jewels, her
  * friends one after another after her, and a rainbow grows over them all.
  *
@@ -196,7 +200,13 @@ export class RainbowRide extends Wonder {
     const rng = this.env.rng;
     const level = levelOf(this.rank);
     this.track = new Track(new Rng(rng.int(0x7fffffff)), level.drama);
-    this.course = new Course(this.track, new Rng(rng.int(0x7fffffff)), START, level.course);
+    // The stars and the obstacles are laid from streams of their own, both from the one seed, so a
+    // rainbow hangs its stars where it always did, with or without anything in the way.
+    const courseSeed = rng.int(0x7fffffff);
+    this.course = new Course(this.track, new Rng(courseSeed), START, level.course, {
+      ...level.obstacles,
+      seed: obstacleSeed(courseSeed),
+    });
     this.runner = new Runner(this.track, START, 190);
     this.ribbon = new Ribbon(this.track, rng);
     this.course.fill(START + 1800);
@@ -307,6 +317,7 @@ export class RainbowRide extends Wonder {
   }
 
   protected tick(dt: number): void {
+    this.course.update(dt);
     if (this.pendingFinale) this.openFinale();
     if (this.place === 'ride') {
       this.ride(dt);
@@ -356,6 +367,10 @@ export class RainbowRide extends Wonder {
       this.show.landing(m.landed, feet.x, feet.y, r.vx);
     }
     if (m.crest) this.show.crest();
+    const hit = this.course.hit(r.x, r.y);
+    if (hit) this.bump(hit);
+    const over = this.course.passed(r.x);
+    if (over) this.show.cleared(over.x, this.track.heightAt(over.x) - SURFACE - over.height, over.tint);
     this.gather(x0, h);
     // How she looks: turned along the rainbow, or along her flight, and stretched or squashed by
     // the spring.
@@ -374,6 +389,19 @@ export class RainbowRide extends Wonder {
     if (r.grounded) p.dist += r.vx * h;
     p.s += Math.hypot(r.x - x0, r.y - y0);
     this.history.push(p);
+  }
+
+  /**
+   * She ran into an obstacle. It is a little crash: she squashes and tips, is slowed for about a
+   * second, and the obstacle bursts into light. Nothing is taken from her, and nothing is said.
+   */
+  private bump(o: Obstacle): void {
+    const r = this.runner;
+    r.bump();
+    const { squash, tip } = bumpMotion(this.env.calm);
+    this.springs[0]!.kick(squash);
+    this.lean += tip;
+    this.show.bump(o.kind, o.x, this.track.heightAt(o.x) - SURFACE - o.height * 0.55, 1, o.tint);
   }
 
   /** Where her hooves are, in the world. */
@@ -766,6 +794,9 @@ export class RainbowRide extends Wonder {
     this.ribbon.paintUnder(g, b.left, end, dusk);
     this.ribbon.paint(g, light, b.left, end, p.t, boost, p.calm);
     if (j) this.paintRail(g, light, j, b, p.t, boost, dusk, p.calm);
+    for (const o of this.course.obstacles) {
+      if (o.x > b.left - 80 && o.x < b.right + 80) paintObstacle(g, light, o, this.track, p.t);
+    }
     const seen = (x0: number, x1: number): boolean => x1 > b.left - 60 && x0 < b.right + 60;
     if (lagoon && seen(lagoon.pool.left - 100, lagoon.pool.right + 100)) lagoon.paintBehind(g, light, p.t, dusk);
     for (const h of this.course.hoops) {

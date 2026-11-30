@@ -10,6 +10,7 @@ import type { MorphMachine } from '../../src/wonder/games/morph-machine';
 import type { PartyTime } from '../../src/wonder/games/party-time';
 import type { RainbowRide } from '../../src/wonder/games/rainbow-ride';
 import type { Group } from '../../src/wonder/games/ride/course';
+import { Hurdler } from '../../src/wonder/games/ride/obstacles';
 import type { StarCannon } from '../../src/wonder/games/star-cannon';
 import type { ToneMatrix } from '../../src/wonder/games/tone-matrix';
 import { PART_IDS, type PartId } from '../../src/wonder/games/tonematrix/parts';
@@ -60,26 +61,30 @@ function child(hands: Hands, rng: Rng): Player {
 }
 
 /**
- * Leaps for every motif of stars as it comes up, and steps again in the air where the motif asks
- * for a step.
+ * Leaps for every motif of stars as it comes up, and as she comes down from a leap if the motif has
+ * begun, and steps again in the air where the motif asks for a step. She leaps over each obstacle
+ * at the place that clears it best.
  */
 function rideExpert(ride: RainbowRide, hands: Hands): Player {
   const pending = new WeakSet<Group>();
+  const hurdler = new Hurdler();
   let stepAfter = -1;
+  const tap = (): void => hands.tap(hands.width * 0.6, hands.height * 0.5);
   return {
     act() {
       const { runner: r, course, place } = ride.inspect();
       if (place !== 'ride') return;
+      if (r.grounded && hurdler.wants(r.track, course.obstacles, r.x, r.speed)) tap();
       const next = course.groups.find(
         (g) => !pending.has(g) && g.x > r.x - 10 && g.motif !== 'trail' && g.motif !== 'hoop',
       );
-      if (next && r.x >= next.x && r.grounded) {
-        hands.tap(hands.width * 0.6, hands.height * 0.5);
+      if (next && ((r.grounded && r.x >= next.x) || (r.landing && r.leaps >= 1 && r.x >= next.x - 20))) {
+        tap();
         pending.add(next);
         stepAfter = next.motif === 'double' || next.motif === 'crown' ? 0.36 : next.motif === 'heart' ? 0.3 : -1;
       }
       if (stepAfter >= 0 && !r.grounded && r.air >= stepAfter) {
-        hands.tap(hands.width * 0.6, hands.height * 0.5);
+        tap();
         stepAfter = -1;
       }
     },

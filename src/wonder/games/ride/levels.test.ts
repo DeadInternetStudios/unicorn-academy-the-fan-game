@@ -4,6 +4,7 @@ import { Rng } from '../../../domain/rng';
 import { Meter, STARS } from '../../engine/meter';
 import { Course, FIRST, type Group, type MotifName, WORTH } from './course';
 import { LEVELS, levelOf } from './levels';
+import { BODY, Hurdler, KINDS, leapWindow, MIN_WINDOW, type ObstacleKind, obstacleSeed, TIGHT } from './obstacles';
 import { RIDE_HEIGHT, Runner } from './runner';
 import { eveningAt, SKY_SETS } from './sky';
 import { HIGHEST, LOWEST, Track } from './track';
@@ -22,22 +23,83 @@ type Skill = 'idle' | 'child' | 'expert';
  * Rides one rainbow as the game does, gathering what she rides through and what is drawn in, and
  * returns how many seconds of play it took to earn the fifth star. A rider who never taps is
  * `idle`, a `child` taps now and then at no particular moment, and an `expert` leaps where each
- * shape of stars begins and steps again where it asks for a step.
+ * shape of stars begins and steps again where it asks for a step, and leaps over each obstacle.
+ * Whoever runs into an obstacle is slowed a little, as the game does. `obstacles` false is the same
+ * rainbow with none on it, which a ride with them is set beside.
  */
-function ride(n: number, skill: Skill, seed: number, limit = 600): number {
+function ride(n: number, skill: Skill, seed: number, obstacles = true, limit = 600): number {
+  return rideTo(n, skill, seed, obstacles, limit, Infinity).seconds;
+}
+
+/** What a ride came to: the seconds it took, what the meter holds, how many stars she gathered. */
+interface Ridden {
+  seconds: number;
+  points: number;
+  gathered: number;
+  lowest: number;
+  /** For each obstacle, the window a leap had at the speed she had 120 units before it, if asked for. */
+  windows: number[];
+}
+
+/**
+ * The same ride, stopped when the meter is full, at `limit` seconds, or when she reaches `until`,
+ * and told in full, so two rides of one seed can be set beside each other.
+ */
+function rideTo(
+  n: number,
+  skill: Skill,
+  seed: number,
+  obstacles: boolean,
+  limit: number,
+  until: number,
+  windows = false,
+): Ridden {
+  const key = `${n} ${skill} ${seed} ${obstacles} ${limit} ${until} ${windows}`;
+  let ridden = rode.get(key);
+  if (ridden === undefined) {
+    ridden = rideOnce(n, skill, seed, obstacles, limit, until, windows);
+    rode.set(key, ridden);
+  }
+  return ridden;
+}
+
+/** A ride is the same every time it is asked for, so each is ridden once for all the tests. */
+const rode = new Map<string, Ridden>();
+
+function rideOnce(
+  n: number,
+  skill: Skill,
+  seed: number,
+  obstacles: boolean,
+  limit: number,
+  until: number,
+  windows: boolean,
+): Ridden {
   const level = levelOf(n);
   const track = new Track(new Rng(seed), level.drama);
-  const course = new Course(track, new Rng(seed + 1000), START, level.course);
+  const course = new Course(
+    track,
+    new Rng(seed + 1000),
+    START,
+    level.course,
+    obstacles ? { ...level.obstacles, seed: obstacleSeed(seed + 1000) } : null,
+  );
   const runner = new Runner(track, START, 190);
   const meter = new Meter(level.costs);
   const rng = new Rng(seed + 77);
   const dt = 1 / 60;
   const pending = new WeakSet<Group>();
+  const hurdler = new Hurdler();
   let stepAfter = -1;
   let wait = rng.range(0.3, 0.9);
   let time = 0;
+  let gathered = 0;
+  let lowest = 0;
+  const windowsAt: number[] = [];
+  const seen = new Set<number>();
   course.fill(START + 1800);
-  for (; time < limit && !meter.full; time += dt) {
+  for (; time < limit && !meter.full && runner.x < until; time += dt) {
+    const score = meter.score;
     course.fill(runner.x + 1500);
     course.forget(runner.x - 700);
     track.forget(runner.x - 1800);
@@ -48,10 +110,14 @@ function ride(n: number, skill: Skill, seed: number, limit = 600): number {
         runner.tap();
       }
     } else if (skill === 'expert') {
+      if (runner.grounded && hurdler.wants(runner.track, course.obstacles, runner.x, runner.speed)) runner.tap();
       const next = course.groups.find(
         (g) => !pending.has(g) && g.x > runner.x - 10 && g.motif !== 'trail' && g.motif !== 'hoop',
       );
-      if (next && runner.x >= next.x && runner.grounded) {
+      if (
+        next &&
+        ((runner.grounded && runner.x >= next.x) || (runner.landing && runner.leaps >= 1 && runner.x >= next.x - 20))
+      ) {
         runner.tap();
         pending.add(next);
         stepAfter = next.motif === 'double' || next.motif === 'crown' ? 0.36 : next.motif === 'heart' ? 0.3 : -1;
@@ -63,14 +129,25 @@ function ride(n: number, skill: Skill, seed: number, limit = 600): number {
     }
     const before = runner.x;
     runner.step(dt);
+    if (course.hit(runner.x, runner.y)) runner.bump();
+    course.update(dt);
+    if (windows) {
+      for (const o of course.obstacles) {
+        if (o.state !== 'ahead' || seen.has(o.id) || o.x <= runner.x || o.x - runner.x > 120) continue;
+        seen.add(o.id);
+        windowsAt.push(leapWindow(track, o, runner.speed));
+      }
+    }
     const pull = 1 - Math.exp(-11 * dt);
     for (const s of course.stars) {
       if (s.taken || s.x < runner.x - 70 || s.x > runner.x + 160) continue;
       const dx = s.x - runner.x;
       const dy = s.y - runner.y;
       const d2 = dx * dx + dy * dy;
-      if (d2 < COLLECT * COLLECT) meter.add(s.value + course.take(s));
-      else if (d2 < MAGNET * MAGNET && dx > -30) {
+      if (d2 < COLLECT * COLLECT) {
+        meter.add(s.value + course.take(s));
+        gathered++;
+      } else if (d2 < MAGNET * MAGNET && dx > -30) {
         s.x -= dx * pull;
         s.y -= dy * pull;
       }
@@ -82,8 +159,9 @@ function ride(n: number, skill: Skill, seed: number, limit = 600): number {
         meter.add(WORTH.hoop + course.takeHoop(hoop));
       }
     }
+    lowest = Math.min(lowest, meter.score - score);
   }
-  return meter.full ? time : Infinity;
+  return { seconds: meter.full ? time : Infinity, points: meter.score, gathered, lowest, windows: windowsAt };
 }
 
 describe('the ten rainbows', () => {
@@ -353,6 +431,195 @@ describe('what hangs on the ten rainbows', () => {
   });
 });
 
+describe('the obstacles on the ten rainbows', () => {
+  const made = (n: number, seed: number, to = 12000, on = true): { t: Track; c: Course } => {
+    const level = levelOf(n);
+    const t = new Track(new Rng(seed), level.drama);
+    const c = new Course(
+      t,
+      new Rng(seed + 1000),
+      START,
+      level.course,
+      on ? { ...level.obstacles, seed: obstacleSeed(seed + 1000) } : null,
+    );
+    c.fill(to);
+    return { t, c };
+  };
+
+  it('never move a star or a hoop: a rainbow hangs its stars where it always did, with or without them', () => {
+    for (const n of numbers) {
+      for (const seed of [1, 2, 3]) {
+        const without = made(n, seed, 12000, false).c;
+        const withThem = made(n, seed, 12000, true).c;
+        expect(withThem.stars, `level ${n} seed ${seed}`).toEqual(without.stars);
+        expect(withThem.hoops, `level ${n} seed ${seed}`).toEqual(without.hoops);
+        expect(withThem.groups, `level ${n} seed ${seed}`).toEqual(without.groups);
+        expect(without.obstacles).toHaveLength(0);
+        expect(withThem.obstacles.length, `level ${n} seed ${seed}`).toBeGreaterThan(2);
+      }
+    }
+  });
+
+  it('begin gently: the first rainbow has clouds only, and a kind is added as the rainbows go on', () => {
+    const kinds = (n: number): Set<ObstacleKind> => {
+      const seen = new Set<ObstacleKind>();
+      for (const seed of [1, 2, 3, 4, 5, 6]) for (const o of made(n, seed, 14000).c.obstacles) seen.add(o.kind);
+      return seen;
+    };
+    expect([...kinds(1)]).toEqual(['cloud']);
+    expect([...kinds(2)]).toEqual(['cloud']);
+    expect(kinds(3).has('gumdrop')).toBe(true);
+    expect(kinds(3).has('crystal')).toBe(false);
+    expect(kinds(LEVELS).size).toBe(3);
+    for (let n = 2; n <= LEVELS; n++) {
+      expect(levelOf(n).obstacles.chance).toBeGreaterThan(levelOf(n - 1).obstacles.chance);
+      expect(levelOf(n).obstacles.kinds.length).toBeGreaterThanOrEqual(levelOf(n - 1).obstacles.kinds.length);
+    }
+    // Never so many that every gap has one.
+    expect(levelOf(LEVELS).obstacles.chance).toBeLessThan(0.8);
+  });
+
+  it('are met all along the ride: every rainbow has six to eleven in each ten thousand units, and the last as many as the first', () => {
+    const per = (n: number): number => {
+      let count = 0;
+      let length = 0;
+      for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+        const { c } = made(n, seed, 14000);
+        const last = c.groups[c.groups.length - 1]!.x;
+        count += c.obstacles.filter((o) => o.x < last).length;
+        length += last - START;
+      }
+      return (count / length) * 10000;
+    };
+    const rates = numbers.map(per);
+    // Not too many either: a rider who never taps is bumped about once in four seconds at the most.
+    for (const [i, rate] of rates.entries()) {
+      expect(rate, `rainbow ${i + 1}: ${rates.map((r) => r.toFixed(1))}`).toBeGreaterThan(6);
+      expect(rate, `rainbow ${i + 1}: ${rates.map((r) => r.toFixed(1))}`).toBeLessThan(11);
+    }
+    expect(rates[LEVELS - 1]!, `${rates.map((r) => r.toFixed(1))}`).toBeGreaterThan(rates[0]! * 0.9);
+  });
+
+  it('stand in the gaps and never in a motif: no star, hoop or leap passes over one', () => {
+    for (const n of numbers) {
+      for (const seed of [1, 2, 3, 4]) {
+        const { c } = made(n, seed, 14000);
+        for (const o of c.obstacles) {
+          const reach = o.half + BODY;
+          for (const s of c.stars)
+            expect(Math.abs(s.x - o.x), `level ${n} seed ${seed} star`).toBeGreaterThan(reach + TIGHT);
+          for (const h of c.hoops)
+            expect(Math.abs(h.x - o.x), `level ${n} seed ${seed} hoop`).toBeGreaterThan(reach + TIGHT);
+        }
+      }
+    }
+  });
+
+  it('are the height they were made, and on every rainbow a plain leap clears each for a fifth of a second or more', () => {
+    for (const n of numbers) {
+      for (const seed of [1, 2, 3]) {
+        const { t, c } = made(n, seed, 14000);
+        for (const o of c.obstacles) {
+          expect(o.height).toBe(KINDS[o.kind].height);
+          expect(leapWindow(t, o), `level ${n} seed ${seed} ${o.kind} at ${Math.round(o.x)}`).toBeGreaterThanOrEqual(
+            MIN_WINDOW,
+          );
+        }
+      }
+    }
+  });
+
+  it('are leapt from where she is, at the speed she has: about nine in ten give a fifth of a second or more (85 in 100 at the least), and hardly any give none', () => {
+    // She is not always at 250 units a second: downhill she is quicker, bumped she is slower. The
+    // window is read for each obstacle at the speed she has 120 units before it, riding as an idle
+    // rider and as a child do. A leap that misses is a bump, and a bump is only a little crash.
+    for (const skill of ['idle', 'child'] as const) {
+      const windows: number[] = [];
+      for (const n of numbers) {
+        for (const seed of [1, 2, 3, 4, 5, 6])
+          windows.push(...rideTo(n, skill, seed, true, 600, Infinity, true).windows);
+      }
+      const share = (f: (w: number) => boolean): number => windows.filter(f).length / windows.length;
+      expect(windows.length, skill).toBeGreaterThan(400);
+      expect(
+        share((w) => w >= MIN_WINDOW),
+        `${skill}, ${windows.length} obstacles`,
+      ).toBeGreaterThanOrEqual(0.85);
+      expect(
+        share((w) => w === 0),
+        `${skill}, ${windows.length} obstacles`,
+      ).toBeLessThanOrEqual(0.03);
+    }
+  }, 300_000);
+
+  it('leave none across the seam where the finale takes the rainbow over: it is cut at the next valley, and what reaches the seam goes', () => {
+    // The game hands over at the first valley that ends 520 units or more ahead of her (HANDOVER in
+    // rainbow-ride.ts), wherever she is when the fifth star comes.
+    let cuts = 0;
+    for (const n of numbers) {
+      for (const seed of [1, 2, 3, 4, 5, 6]) {
+        for (let from = 1200; from <= 5200; from += 1000) {
+          const { t, c } = made(n, seed, from + 1500);
+          const valley = t.valleyAfter(from, 520);
+          const kept = c.obstacles.filter((o) => o.x + o.half <= valley.x).map((o) => o.id);
+          t.cut(valley.x);
+          c.cut(valley.x);
+          cuts++;
+          const where = `rainbow ${n} seed ${seed} from ${from}, seam at ${valley.x.toFixed(1)}`;
+          expect(
+            c.obstacles.filter((o) => o.x + o.half > valley.x).map((o) => `${o.kind} at ${o.x.toFixed(1)}`),
+            where,
+          ).toEqual([]);
+          expect(
+            c.obstacles.map((o) => o.id),
+            where,
+          ).toEqual(kept);
+        }
+      }
+    }
+    expect(cuts).toBe(300);
+  });
+
+  it('take nothing from the meter: the same ride with and without them is worth the same, give or take the stars a slowed rider meets sooner or later', () => {
+    // Slowed for a second, she meets some stars a moment earlier or later, so a ride can gather one
+    // more or one fewer than the same ride with no obstacles. Nothing is taken: the meter never goes
+    // down. A rider who never taps rides the same stars every time, so hers can be set beside each
+    // other ride by ride (never a star apart, never under nine tenths of the points, and all
+    // together at least 99 in 100). A child taps at no moment the rainbow knows, and a slowed one
+    // taps at other stars, in either direction, so the children are set together: within 3 percent.
+    const until = 6000;
+    const seeds = Array.from({ length: 12 }, (_, i) => i + 1);
+    for (const skill of ['idle', 'child'] as const) {
+      let withAll = 0;
+      let withoutAll = 0;
+      let worst = 1;
+      let worstAt = '';
+      for (const n of numbers) {
+        for (const seed of seeds) {
+          const withThem = rideTo(n, skill, seed, true, 600, until);
+          const without = rideTo(n, skill, seed, false, 600, until);
+          const where = `rainbow ${n}, ${skill}, seed ${seed}`;
+          expect(withThem.lowest, where).toBe(0);
+          if (skill === 'idle') expect(Math.abs(withThem.gathered - without.gathered), where).toBeLessThanOrEqual(1);
+          withAll += withThem.points;
+          withoutAll += without.points;
+          if (withThem.points / without.points < worst) {
+            worst = withThem.points / without.points;
+            worstAt = where;
+          }
+        }
+      }
+      if (skill === 'idle') {
+        expect(worst, `the least: ${worstAt}`).toBeGreaterThanOrEqual(0.9);
+        expect(withAll / withoutAll, skill).toBeGreaterThanOrEqual(0.99);
+      } else {
+        expect(withAll / withoutAll, skill).toBeGreaterThan(0.97);
+        expect(withAll / withoutAll, skill).toBeLessThan(1.03);
+      }
+    }
+  }, 300_000);
+});
+
 describe('a ride on each of the ten rainbows', () => {
   const seeds = [1, 2, 3, 4, 5, 6];
   const times = (n: number, skill: Skill): number[] => seeds.map((s) => ride(n, skill, s));
@@ -376,6 +643,51 @@ describe('a ride on each of the ten rainbows', () => {
     expect(last).toBeGreaterThan(first * 1.3);
     expect(last).toBeLessThan(90);
   });
+
+  it('is hardly slower with the obstacles on it: a rider who never taps, and a child, lose at most an eighth of the ride to them', () => {
+    const eight = [1, 2, 3, 4, 5, 6, 7, 8];
+    for (const n of [1, 4, 7, numbers.length]) {
+      for (const skill of ['idle', 'child'] as const) {
+        const withThem = mean(eight.map((s) => ride(n, skill, s, true)));
+        const without = mean(eight.map((s) => ride(n, skill, s, false)));
+        expect(
+          withThem / without,
+          `rainbow ${n}, ${skill}: ${withThem.toFixed(1)} s with, ${without.toFixed(1)} s without`,
+        ).toBeLessThan(1.12);
+      }
+    }
+  }, 300_000);
+
+  it('is hardly slower for one who knows the game either, over many seeds: such a rider chains every shape of stars by its timing, so a bump it cannot hurdle breaks a chain', () => {
+    // Eight seeds are too few for this rider: one lucky ride moves the mean by a tenth (on seeds 1
+    // to 8 rainbow 3 read 12.9 percent). Over twenty-four, on every rainbow, the cost is between 6
+    // and 10 percent: 9.7 at the most.
+    const many = Array.from({ length: 24 }, (_, i) => i + 1);
+    for (const n of numbers) {
+      const withThem = mean(many.map((s) => ride(n, 'expert', s, true)));
+      const without = mean(many.map((s) => ride(n, 'expert', s, false)));
+      expect(
+        withThem / without,
+        `rainbow ${n}: ${withThem.toFixed(1)} s with, ${without.toFixed(1)} s without`,
+      ).toBeLessThan(1.12);
+    }
+  }, 300_000);
+
+  it('is the ride it always was, to the last number, with the obstacles put away', () => {
+    // Measured on the game before it had obstacles: the mean seconds to the fifth star over seeds 1
+    // to 8, for a rider who never taps and for a child.
+    const old = [
+      [1, 'idle', 49.6],
+      [1, 'child', 38.6],
+      [10, 'idle', 90.73],
+      [10, 'child', 62.64],
+    ] as const;
+    const eight = [1, 2, 3, 4, 5, 6, 7, 8];
+    for (const [n, skill, seconds] of old) {
+      const now = mean(eight.map((s) => ride(n, skill, s, false)));
+      expect(Math.abs(now - seconds), `rainbow ${n}, ${skill}: ${now.toFixed(3)} s`).toBeLessThan(0.006);
+    }
+  }, 120_000);
 
   it('is longer three rainbows on, for each kind of rider', () => {
     for (const skill of ['idle', 'child', 'expert'] as const) {

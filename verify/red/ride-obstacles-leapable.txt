@@ -1,0 +1,30 @@
+## seeded defect: an obstacle is put anywhere, with no check that a leap clears it
+   in src/wonder/games/ride/obstacles.ts: 'if (leapWindow(this.track, { x, ...size }) >= MIN_WINDOW) return x;' -> 'return x;'
+   run: vitest run src/wonder/games/ride/obstacles.test.ts
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+FAIL  |unit| src/wonder/games/ride/obstacles.test.ts > laying obstacles > stands each only where a plain leap clears it for a fifth of a second or more, hill or no hill
+AssertionError: seed 1 at 9971: expected 0.128 to be greater than or equal to 0.2
+FAIL  |unit| src/wonder/games/ride/obstacles.test.ts > running into an obstacle > is cleared by a plain leap tapped in a window of a fifth of a second at the speed she rides at
+AssertionError: seed 2 cloud at 5354: expected 0.17600000000000005 to be greater than or equal to 0.2
+ Test Files  1 failed (1)
+      Tests  2 failed | 13 passed (15)
+
+## seeded defect: an obstacle is put anywhere, with no check that a leap clears it (the ten rainbows)
+   in src/wonder/games/ride/obstacles.ts: 'if (leapWindow(this.track, { x, ...size }) >= MIN_WINDOW) return x;' -> 'return x;'
+   run: vitest run src/wonder/games/ride/levels.test.ts -t the obstacles on the ten rainbows
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+FAIL  |unit| src/wonder/games/ride/levels.test.ts > the obstacles on the ten rainbows > are the height they were made, and on every rainbow a plain leap clears each for a fifth of a second or more
+AssertionError: level 1 seed 1 cloud at 4120: expected 0.144 to be greater than or equal to 0.2
+ Test Files  1 failed (1)
+      Tests  1 failed | 4 passed | 26 skipped (31)
+
+
+## seeded defect: obstacles are laid wherever a leap clears them for 0.04 of a second instead of a fifth, so at the speeds she really has many have no room to leap from
+   in src/wonder/games/ride/obstacles.ts: 'if (leapWindow(this.track, { x, ...size }) >= MIN_WINDOW) return x;' -> 'if (leapWindow(this.track, { x, ...size }) >= 0.04) return x;'
+   run: vitest run src/wonder/games/ride/levels.test.ts -t 'are leapt from where she is'
+× are leapt from where she is, at the speed she has: nine in ten give a fifth of a second or more, and hardly any give none 4775ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+FAIL  |unit| src/wonder/games/ride/levels.test.ts > the obstacles on the ten rainbows > are leapt from where she is, at the speed she has: nine in ten give a fifth of a second or more, and hardly any give none
+AssertionError: idle, 933 obstacles: expected 0.04501607717041801 to be less than or equal to 0.03
+Test Files  1 failed (1)
+Tests  1 failed | 33 skipped (34)

@@ -1,0 +1,12 @@
+## seeded defect: the finale's cut keeps an obstacle that reaches over the seam, as it did before the fix
+   in src/wonder/games/ride/obstacles.ts: 'if (o.x + o.half <= x) this.list[n++] = o;' -> 'if (o.x - o.half <= x) this.list[n++] = o;'
+   run: vitest run src/wonder/games/ride/obstacles.test.ts src/wonder/games/ride/levels.test.ts -t 'leave none across the seam|cuts one that reaches the seam'
+× cuts one that reaches the seam as well as one beyond it, and keeps one that ends at it 281ms
+× leave none across the seam where the finale takes the rainbow over: it is cut at the next valley, and what reaches the seam goes 1002ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+FAIL  |unit| src/wonder/games/ride/levels.test.ts > the obstacles on the ten rainbows > leave none across the seam where the finale takes the rainbow over: it is cut at the next valley, and what reaches the seam goes
+AssertionError: rainbow 3 seed 1 from 4200, seam at 5183.9: expected [ 'cloud at 5184.1' ] to deeply equal []
+FAIL  |unit| src/wonder/games/ride/obstacles.test.ts > what the course lets go of > cuts one that reaches the seam as well as one beyond it, and keeps one that ends at it
+AssertionError: seam at 2257.194888000208: expected 3 to be 2 // Object.is equality
+Test Files  2 failed (2)
+Tests  2 failed | 49 skipped (51)
