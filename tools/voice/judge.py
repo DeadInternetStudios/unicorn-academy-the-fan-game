@@ -26,19 +26,34 @@ _ONES = "zero one two three four five six seven eight nine ten eleven twelve thi
 _TENS = "_ _ twenty thirty forty fifty sixty seventy eighty ninety".split()
 
 
-def number_words(n: int) -> str:
-    if n == 100:
-        return "one hundred"
+def under_hundred(n: int) -> str:
     if n < 20:
         return _ONES[n]
     tens, ones = divmod(n, 10)
     return _TENS[tens] if ones == 0 else f"{_TENS[tens]} {_ONES[ones]}"
 
 
+def number_words(n: int) -> str:
+    """
+    A number as the words a reader says it, up to nine hundred ninety-nine, which covers every number the course counts up to. Beyond that
+    the digits are left as they are, since nothing here says them.
+    """
+    if not 0 <= n <= 999:
+        return str(n)
+    if n < 100:
+        return under_hundred(n)
+    hundreds, rest = divmod(n, 100)
+    head = f"{_ONES[hundreds]} hundred"
+    return head if rest == 0 else f"{head} {under_hundred(rest)}"
+
+
+def spell_numbers(text: str) -> str:
+    return re.sub(r"\d+", lambda m: f" {number_words(int(m.group()))} ", text)
+
+
 def letters_only(text: str) -> str:
     """What a recogniser wrote, as lowercase letters with numbers spelled out, so it can be compared with what was meant."""
-    spelled = re.sub(r"\d+", lambda m: f" {number_words(int(m.group()))} " if int(m.group()) <= 100 else m.group(), text.lower())
-    return re.sub(r"[^a-z]", "", spelled)
+    return re.sub(r"[^a-z]", "", spell_numbers(text.lower()))
 
 
 def distance(a: str, b: str) -> int:
@@ -182,7 +197,7 @@ APART = {"cannot": ("can", "not")}
 
 def words_of(text: str) -> list[str]:
     """The words a recogniser wrote, in lower case, with numbers spelled out and no marks."""
-    spelled = re.sub(r"\d+", lambda m: f" {number_words(int(m.group()))} " if int(m.group()) <= 100 else m.group(), text.lower().replace("'", ""))
+    spelled = spell_numbers(text.lower().replace("'", ""))
     return [part for word in re.findall(r"[a-z]+", spelled) for part in APART.get(word, (word,))]
 
 

@@ -2,7 +2,7 @@
 
 import unittest
 
-from judge import Heard, accepted, edge_inserts, grade, grade_line, letters_only, word_misses, words_of
+from judge import Heard, accepted, edge_inserts, grade, grade_line, letters_only, number_words, word_misses, words_of
 
 
 class Accepted(unittest.TestCase):
@@ -118,6 +118,19 @@ class Sentences(unittest.TestCase):
         self.assertEqual(words_of("What is 100 plus 5?"), ["what", "is", "one", "hundred", "plus", "five"])
         self.assertEqual(word_misses("What is 100 plus 5?", "What is one hundred plus five?"), 0)
         self.assertEqual(letters_only("100."), "onehundred")
+
+    def test_a_number_over_a_hundred_is_spelled_out_up_to_the_milestones(self):
+        # The milestones count to 295, and the listener writes the digits, so the digits have to read as the words.
+        self.assertEqual(words_of("That is 105 words!"), ["that", "is", "one", "hundred", "five", "words"])
+        self.assertEqual(word_misses("That is 105 words!", "That is one hundred five words!"), 0)
+        self.assertEqual(word_misses("That is 295 words!", "That is two hundred ninety five words!"), 0)
+        self.assertEqual(number_words(190), "one hundred ninety")
+        self.assertEqual(number_words(200), "two hundred")
+        self.assertEqual(number_words(999), "nine hundred ninety nine")
+
+    def test_a_number_too_big_to_say_is_left_as_digits(self):
+        # Nothing here says a number over 999, so it is not guessed at; the course counts no higher than 295.
+        self.assertEqual(number_words(1000), "1000")
 
     def test_a_word_written_as_one_that_is_two_words_of_the_course_is_two_words(self):
         self.assertEqual(words_of("He cannot sit."), ["he", "can", "not", "sit"])

@@ -191,43 +191,37 @@ export const CONTEXT_RATE = 32000;
 
 /**
  * How many times longer than its master each kind of clip is made, which is how much slower it is
- * spoken. The masters are said at the pace the model gives a child's line, and a sentence of short
- * words comes out at 4 words a second, which is a grown-up talking to a grown-up. A child who is
- * learning to read wants about 2.7. The packer slows a master without changing its pitch
- * (`tools/assets/speech.ts`), so the shipped clip is longer than its master by this much, and the
- * times of the words of a sentence are the master's times by this much too. A kind that is not here
- * is left as it is: the sound of a letter is a tenth of a second long, and slowing it would change
- * what it sounds like.
+ * spoken. The packer slows a master without changing its pitch (`tools/assets/speech.ts`), so the
+ * shipped clip is longer than its master by this much, and the times of the words of a sentence are
+ * the master's times by this much too.
+ *
+ * No kind is slowed any more, and that is the point of the empty table. The Qwen3 voice the game
+ * shipped was said at about 4 words a second, which is a grown-up talking to a grown-up, and a child
+ * learning to read wants about 2.7, so every sentence kind was slowed 1.5 times and every word 1.25.
+ * The voice the clips are made with now - Mara, the storyteller, of the emotive-speech server - is
+ * already unhurried: measured on the masters, a sentence comes out at about 1.7 to 2.2 words a
+ * second and a word at about 0.85 s, which is within a fifth of the pace the old clips were slowed
+ * TO. Slowing them again would put the game a third slower than it is today and would push the
+ * longest sentence past the ten seconds a clip may be. So the table is empty, and a kind that is not
+ * here is left as it is said.
+ *
+ * The table stays because the packer, the word times and the checks all ask it, and because putting
+ * a voice that speaks quickly back in the game would want these numbers again.
  */
-const PACE: Readonly<Record<string, number>> = {
-  line: 1.5,
-  open: 1.5,
-  again: 1.5,
-  can: 1.5,
-  page: 1.5,
-  milestone: 1.5,
-  read: 1.5,
-  press: 1.5,
-  everything: 1.5,
-  play: 1.5,
-  star: 1.25,
-  cheer: 1.25,
-  word: 1.25,
-  shout: 1.25,
-  num: 1.25,
-  maths: 1.5,
-  lead: 1.5,
-  last: 1.5,
-};
+export const PACE: Readonly<Record<string, number>> = {};
 
 /**
- * Words and two sentences that slowing spoils. The word listener understood each master, and then
- * wrote another word for the slowed clip, such as `buggy` for `bug`, `hats` for `hat` and `now` for
+ * Words and two sentences that slowing spoiled, which are said at the pace of their master.
+ *
+ * This is the list for the Qwen3 voice. The word listener understood each master, and then wrote
+ * another word for the slowed clip, such as `buggy` for `bug`, `hats` for `hat` and `now` for
  * `no`, because the stretch lays a piece of the voice down on a burst or a stop. It wrote `A hen in
  * a pan.` for `A hen in a pen.` and `ribbon it` for `rib in it`. Pitch tracking also mistook a
- * stretched `bus` or `see` for a rattle. Each is said at the pace of its master, which the
- * generator already made slower than the model's own. `tools/voice/verify.py` is how a clip gets on
- * this list.
+ * stretched `bus` or `see` for a rattle. `tools/voice/verify.py` is how a clip gets on this list.
+ *
+ * Nothing is slowed any more (see PACE), so these names change nothing today and are kept for the
+ * record of what the old voice needed. The clips of the new voice are checked the same way with
+ * `tools/voice/verify.py`, whose list starts from nothing because nothing is stretched.
  */
 export const KEPT_AT_MASTER_PACE: ReadonlySet<string> = new Set([
   'shout.bed',

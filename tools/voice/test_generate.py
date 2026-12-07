@@ -81,7 +81,10 @@ class Encoding(unittest.TestCase):
 
     def test_a_sound_comes_back_from_the_encoder_as_long_as_it_went(self):
         back = generate.through_mp3(self.tone())
-        self.assertAlmostEqual(len(back) / generate.SAMPLE_RATE, 0.3, delta=0.02)
+        loud = np.flatnonzero(np.abs(back) > 0.05 * float(np.abs(back).max()))
+        # The encoder lays about twenty milliseconds of near silence before every file, so the file
+        # comes back longer than it went; what has to be as long as it went is the sound.
+        self.assertAlmostEqual((loud[-1] - loud[0]) / generate.SAMPLE_RATE, 0.3, delta=0.02)
         self.assertGreater(float(np.abs(back).max()), 0.3)
 
     def test_the_encoder_is_given_the_samples_the_packer_writes_of_the_master_at_that_level(self):

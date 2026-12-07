@@ -10,7 +10,7 @@ Content version 1.0.0.
 |---|---|---|
 | First playable download, assets only | 3.39 MiB | 5.00 MiB |
 | The game kept for offline play, assets only | 13.75 MiB | 15.00 MiB |
-| The spoken lessons, kept as they are heard or all at once | 35.13 MiB | 36.00 MiB |
+| The spoken lessons, kept as they are heard or all at once | 34.38 MiB | 36.00 MiB |
 | Graphics memory at its peak, between palace-garden and palace-dining, showing eight facings | 149.96 MiB | 160.00 MiB |
 | The same with the fine facings of all six unicorns loaded | 260.98 MiB | 272.00 MiB |
 | Decoded audio in a crossfade at 32 kHz, the rate the game asks for, with the voice's share | 47.23 MiB | 48.00 MiB |
@@ -25,11 +25,11 @@ The app itself (scripts, styles, fonts) is not counted here, and neither is grap
 | Unicorn atlases | 42 | 4,228,288 |
 | Grown-up atlases | 18 | 1,869,454 |
 | Scenery and tile sheets | 39 | 3,679,524 |
-| Compiled maps | 25 | 99,922 |
-| Music and ambience | 10 | 3,567,824 |
-| Sound effect sheets | 3 | 753,288 |
-| Spoken clips | 3534 | 36,831,792 |
-| Manifest | 1 | 217,564 |
+| Compiled maps | 25 | 100,592 |
+| Music and ambience | 10 | 3,567,834 |
+| Sound effect sheets | 3 | 753,291 |
+| Spoken clips | 3534 | 36,052,734 |
+| Manifest | 1 | 219,039 |
 
 ## Graphics memory
 
@@ -80,20 +80,20 @@ The six unicorns and the effects stay in memory: 71.65 MiB. A device that shows 
 
 | Sheet | Sounds | Seconds | Bytes |
 |---|---|---|---|
-| core | 37 | 31.8 | 216,332 |
-| magic | 14 | 31.7 | 235,772 |
-| objects | 26 | 47.0 | 301,184 |
+| core | 37 | 31.8 | 216,333 |
+| magic | 14 | 31.7 | 235,773 |
+| objects | 26 | 47.0 | 301,185 |
 
 Loudness, true peak, loop joins and sound windows were measured on the decoded MP3 files, not on the masters.
 Nobody has listened to these sounds yet. The measurements say they are the right loudness and join cleanly; they do not say they sound good.
 
 ## Voice
 
-The game speaks from 3534 clips made by a speech model offline and shipped as files, in the voice qwen3-tts-1.7b-base. No voice of the device is used.
+The game speaks from 3534 clips made by a speech model offline and shipped as files, in the voice drama-3-4bit-hq-storyteller. No voice of the device is used.
 
 | Clips | Seconds of speech | Bytes | Quietest | Loudest | Longest |
 |---|---|---|---|---|---|
-| 3534 | 5799.0 | 36,831,792 | last.63 -17.9 LUFS | last.77 -11.4 LUFS | line.a-unicorn-can-fly-over-the-rainbow-and-then-it-can-rest-on-a-cloud 8.12 s |
+| 3534 | 5534.6 | 36,052,734 | last.57 -18.3 LUFS | line.the-boy-kicked-the-ball-up-to-the-roof-and-it-fell-on-the-grass -11.8 LUFS | line.the-king-has-a-big-crown-and-the-queen-has-a-green-dress 8.10 s |
 
 Size, length, loudness, peak and the quiet at both ends of every clip were measured on the decoded MP3 files.
 Nobody has listened to the voice yet. Two recognisers heard each clip say what it should when it was made, which is evidence it is clear and not that it is pleasant.

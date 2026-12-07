@@ -21,9 +21,9 @@ const MiB = 1024 * 1024;
  * playable download, `offline` is the game kept for play with no connection, and `voice` is the
  * spoken lessons, which are kept as they are heard, or all at once when a parent asks. `gpu` is the
  * memory of a device that shows eight facings, `gpuFine` that of one that also holds the fine
- * facings, and `audio` is the sound a device may hold decoded. The voice is allowed 36: the Qwen3
- * voice's masters packed to 24.6 MiB, and the two hundred new words, five clips each, with the
- * milestones to 295 words, took them to 35.1 MiB.
+ * facings, and `audio` is the sound a device may hold decoded. The voice is allowed 36: it was
+ * 24.6 MiB when the words were first spoken, the two hundred new words, five clips each, with the
+ * milestones to 295 words took it to 35.1, and the storyteller's masters pack to 34.4.
  * The beach, the river, the magic hall, the witch's hut, the Santa grove, their music, sixteen more
  * grown-ups and two hundred more words took the offline game from 11.2 to 13.6 MiB of assets and
  * 14.7 MiB with the app, so it is allowed 15, and the palace's cook and butler in the dining room

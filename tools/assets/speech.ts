@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { ALL_CLIPS } from '../../src/learning/course-clips';
 import type { Clip } from '../../src/learning/lines';
 import { isPiece, PIECE_LUFS, paceOf, SPEECH, SpeechAssets, type SpeechClip } from '../../src/shared/audio';
-import { peakOf, readWav, wavBytes } from '../audio/dsp';
+import { dcBlock, peakOf, readWav, wavBytes } from '../audio/dsp';
 import { type Limited, limit } from '../audio/limiter';
 import { momentaryLoudness } from '../audio/loudness';
 import { decodeMono, ffmpeg, meter } from './lib/ffmpeg';
@@ -13,10 +13,11 @@ import { shortHash } from './lib/hash';
 
 /**
  * Packs the voice. Every clip in `src/learning/lines.ts` has a lossless master in
- * `assets/source/voice`, made by `tools/voice/generate.py`. A sentence or an instruction is slowed
- * first (`PACE` in `src/shared/audio.ts`), then each clip is set to the same loudness, encoded as
- * MP3 and measured again on the encoded file, and the manifest's speech section says where each one
- * ended up. The game speaks only from these files.
+ * `assets/source/voice`, made by `tools/voice/generate_drama.py`. A clip a kind in `PACE`
+ * (`src/shared/audio.ts`) names is slowed first, and that table is empty for the voice of these
+ * masters, which already speaks at the pace a child learning to read wants. Then each clip is set to
+ * the same loudness, encoded as MP3 and measured again on the encoded file, and the manifest's speech
+ * section says where each one ended up. The game speaks only from these files.
  */
 
 const VOICE_MASTERS = 'assets/source/voice';
@@ -34,16 +35,22 @@ export const MAX_HELD = 6;
 /** How many times the gain is halved in on when the limiter is holding a peak. */
 const STEPS = 20;
 /**
- * VBR quality for the MP3 encoder, where 0 is the biggest file. A sentence is 1.5 times as long as
- * its master now, and 5 makes a clip three quarters the size of 2, which keeps the voice where it
- * was in bytes. Speech at 24 kHz keeps every band within 0.6 dB of its master at 5 (measured on
- * four clips), and what is lost is the fine detail that a phone's speaker does not play.
+ * VBR quality for the MP3 encoder, where 0 is the biggest file. 5 makes a clip three quarters the
+ * size of 2, which keeps the voice where it was in bytes. Speech at 24 kHz keeps every band within
+ * 0.6 dB of its master at 5 (measured on four clips), and what is lost is the fine detail that a
+ * phone's speaker does not play.
  */
 const QUALITY = 5;
 /**
- * The quality of the clips in `FINER`, which is what every clip had before the voice was slowed.
+ * The quality of the clips in `FINER`, which is finer than every other clip gets.
  */
 const FINE_QUALITY = 2;
+/**
+ * The quality of the clips in `FINEST`, which is finer again. Four clips need it: at `FINE_QUALITY`
+ * the encoder still writes `word.comb` back as "Home" and `word.think` as "Thank you", and it
+ * leaves `sound.sh` and `word.tomato` unreadable, where at 0 all four are understood.
+ */
+const FINEST_QUALITY = 0;
 /**
  * Clips that the encoder at `QUALITY` spoils. The listeners understood each master and then wrote
  * something else for its file: `pull` for `hole`, `ribby` for `rib`, a `j` after the `d` of
@@ -53,39 +60,73 @@ const FINE_QUALITY = 2;
  * clip gets on this list. Three more are here for the level, not the sounds: the encoder leaves
  * the file of `word.chest`, `word.sheep` and `sound.sh` louder than the packer set it, by more
  * than the check on the shipped files allows, and at `FINE_QUALITY` it does not.
+ *
+ * The list was found on the Qwen3 voice and then checked against the storyteller's masters: the
+ * shipped pack was heard with `tools/voice/verify.py`, and each clip that was not understood was
+ * encoded again with the packer's own path at quality 2 and 0 and heard again. Only a clip whose
+ * master the listener understands and whose file it does not is here. Sixteen left this list
+ * because the storyteller's take is understood at `QUALITY` (`word.comb` is the exception, below),
+ * and twenty-two joined it because it is not. Thirteen clips the encoder spoils at every quality
+ * are not here at all: `shout.gull`, `sound.uu`, `word.bee`, `word.bump`, `word.cape`,
+ * `word.dim`, `word.he`, `word.ice`, `word.low`, `word.pearl`, `word.ship`, `word.tall`
+ * and `word.violet` are understood from their masters and not from any encode of them, so a finer
+ * file would be bigger and no better. They are the ones to listen to by ear.
  */
 const FINER: ReadonlySet<string> = new Set([
   'shout.birch',
+  'shout.book',
   'shout.hoof',
   'shout.moss',
   'shout.petal',
+  'shout.sleigh',
+  'shout.tag',
+  'word.ball',
+  'word.bauble',
+  'word.bedroom',
+  'word.boat',
+  'word.boil',
   'word.chest',
-  'word.comb',
+  'word.clock',
   'word.dome',
+  'word.far',
   'word.fill',
   'word.full',
+  'word.hide',
   'word.hole',
+  'word.jig',
   'word.make',
+  'word.mice',
+  'word.noon',
   'word.petal',
+  'word.put',
   'word.rib',
   'word.sang',
   'word.sheep',
   'word.six',
+  'word.south',
   'word.surf',
+  'word.tower',
   'word.were',
   'word.will',
   'sound.ch',
   'sound.d',
   'sound.er',
+  'sound.h',
   'sound.ing',
   'sound.p',
   'sound.uu',
   'sound.ng',
   'sound.s',
-  'sound.sh',
   'sound.t',
+  'sound.v',
   'cheer.hooray',
 ]);
+/**
+ * Clips that even `FINE_QUALITY` spoils, which are encoded at `FINEST_QUALITY`. They are the four the
+ * storyteller's pack left unreadable at 2: `word.comb` came back "Home", `word.think` "Thank you",
+ * `sound.sh` nothing and `word.tomato` "TOMORROW", and all four are understood at 0.
+ */
+const FINEST: ReadonlySet<string> = new Set(['sound.sh', 'word.comb', 'word.think', 'word.tomato']);
 /**
  * Clips that the limiter spoils when it holds a peak by the usual amount, which is how far the
  * level may be turned down at the tallest peak, in dB. A hold of 1.5 dB turns `bug` into `buggy`,
@@ -146,6 +187,19 @@ function slow(master: Float32Array, pace: number, id: string, scratch: string): 
   return made;
 }
 
+/**
+ * Fades the very edges of a clip, so the encoder cannot leave a click where one starts or stops.
+ * Six thousandths of a second is too short to hear as a fade, and it takes the last half
+ * millisecond, which the check on the shipped files reads, thirty decibels down.
+ */
+function edgeFade(buf: Float32Array, inSeconds: number, outSeconds: number): void {
+  const a = Math.max(1, Math.min(buf.length, Math.round(inSeconds * SPEECH.rate)));
+  const b = Math.max(1, Math.min(buf.length, Math.round(outSeconds * SPEECH.rate)));
+  for (let i = 0; i < a; i++) buf[i] = buf[i]! * (0.5 - 0.5 * Math.cos((Math.PI * i) / a));
+  for (let i = 0; i < b; i++)
+    buf[buf.length - 1 - i] = buf[buf.length - 1 - i]! * (0.5 - 0.5 * Math.cos((Math.PI * i) / b));
+}
+
 /** What the encoded file sounds like, measured the way a player would hear it. */
 function measure(path: string): { lufs: number; seconds: number; samplePeak: number } {
   const pcm = decodeMono(path, SPEECH.rate);
@@ -158,8 +212,13 @@ function measure(path: string): { lufs: number; seconds: number; samplePeak: num
  * clip is turned up again until it is back at the target. That is as far as `maxHeld` lets it go,
  * since a peak turned up by some amount is held down by at least that amount.
  */
-function level(master: Float32Array, ceilingDb: number, maxHeld: number): Limited & { gainDb: number } {
-  const wanted = SPEECH.lufs - heard(master);
+function level(
+  master: Float32Array,
+  ceilingDb: number,
+  maxHeld: number,
+  targetDb: number = SPEECH.lufs,
+): Limited & { gainDb: number } {
+  const wanted = targetDb - heard(master);
   const apply = (gainDb: number): Limited =>
     limit(
       master.map((v) => v * 10 ** (gainDb / 20)),
@@ -168,7 +227,7 @@ function level(master: Float32Array, ceilingDb: number, maxHeld: number): Limite
     );
   const flat = ceilingDb - dbOf(peakOf(master));
   if (flat >= wanted) return { ...apply(wanted), gainDb: wanted };
-  const fits = (r: Limited): boolean => r.heldDb <= maxHeld && heard(r.samples) <= SPEECH.lufs;
+  const fits = (r: Limited): boolean => r.heldDb <= maxHeld && heard(r.samples) <= targetDb;
   let low = flat;
   let high = flat + maxHeld;
   let best = apply(high);
@@ -195,6 +254,14 @@ function level(master: Float32Array, ceilingDb: number, maxHeld: number): Limite
 export const PIECE_MAX_OVER = 0.5;
 
 /**
+ * How far over the target a clip may be asked to ship before the encoder is asked for it quieter,
+ * in LU. The check on the manifest allows a whole clip 0.3 over the target
+ * (`LUFS_TOLERANCE` in `tools/assets/check/speech.ts`), so a little of that is kept back for the
+ * rounding of the measure.
+ */
+const CHECK_OVER = 0.25;
+
+/**
  * Turns a piece of a sentence up by the one amount every piece is, with no sample over `ceilingDb`.
  * The masters of the pieces were set to `PIECE_LUFS` as whole sentences, so a word that was
  * spoken quietly in its sentence is quiet in the clip, as it was when it was said, and a question
@@ -205,8 +272,8 @@ export const PIECE_MAX_OVER = 0.5;
  * only enough to stay under `PIECE_MAX_OVER` over the target, measured on the slowed master the
  * way the check measures the file.
  */
-function raise(master: Float32Array, ceilingDb: number): Limited & { gainDb: number } {
-  const gainDb = Math.min(SPEECH.lufs - PIECE_LUFS, SPEECH.lufs + PIECE_MAX_OVER - heard(master));
+function raise(master: Float32Array, ceilingDb: number, targetDb: number = SPEECH.lufs): Limited & { gainDb: number } {
+  const gainDb = Math.min(targetDb - PIECE_LUFS, targetDb + PIECE_MAX_OVER - heard(master));
   const gain = 10 ** (gainDb / 20);
   return {
     ...limit(
@@ -219,18 +286,24 @@ function raise(master: Float32Array, ceilingDb: number): Limited & { gainDb: num
 }
 
 /**
- * Sets one master to the level, encodes it, and measures the result. If encoding pushed the true
- * peak over the limit the ceiling is lowered by the overshoot and the clip is levelled and encoded
- * again.
+ * Sets one master to the level, encodes it, and measures the result, and answers what the encoder
+ * did to it: a true peak over the limit is brought down by asking for less behind it, and a file
+ * that came out louder than the level that was set is asked for quieter, because the encoder does
+ * not keep the loudness of a short file exactly. Both leave the clip a little under the target,
+ * which the check allows.
  */
 function pack(id: string, spoken: Float32Array, outDir: string, scratch: string): PackedClip {
   if (!Number.isFinite(heard(spoken))) throw new Error(`the master of ${id} is silent`);
-  const master = slow(spoken, paceOf(id), id, scratch);
+  // A clip that spends part of its signal on an offset has that much less room for the voice, and
+  // the check on the manifest hears the offset as a thump when the clip starts.
+  const master = dcBlock(slow(spoken, paceOf(id), id, scratch));
+  edgeFade(master, 0.002, 0.006);
   let ceilingDb = SAMPLE_PEAK_LIMIT;
-  for (let attempt = 0; attempt < 4; attempt++) {
+  let targetDb = SPEECH.lufs;
+  for (let attempt = 0; attempt < 8; attempt++) {
     const { samples, gainDb, heldDb } = isPiece(id)
-      ? raise(master, ceilingDb)
-      : level(master, ceilingDb, HOLD_AT_MOST[id] ?? MAX_HELD);
+      ? raise(master, ceilingDb, targetDb)
+      : level(master, ceilingDb, HOLD_AT_MOST[id] ?? MAX_HELD, targetDb);
     const tmpWav = join(scratch, `${id}.wav`);
     const tmpMp3 = join(scratch, `${id}.mp3`);
     writeFileSync(tmpWav, wavBytes([samples], SPEECH.rate));
@@ -240,7 +313,7 @@ function pack(id: string, spoken: Float32Array, outDir: string, scratch: string)
       '-codec:a',
       'libmp3lame',
       '-q:a',
-      String(FINER.has(id) ? FINE_QUALITY : QUALITY),
+      String(FINEST.has(id) ? FINEST_QUALITY : FINER.has(id) ? FINE_QUALITY : QUALITY),
       '-ac',
       '1',
       '-ar',
@@ -250,15 +323,37 @@ function pack(id: string, spoken: Float32Array, outDir: string, scratch: string)
     const bytes = readFileSync(tmpMp3);
     rmSync(tmpWav);
     const m = meter(tmpMp3);
-    if (m.truePeak > SPEECH.truePeak) {
+    const got = measure(tmpMp3);
+    // The encoded file's own samples can sit a hair over the limit even when the true peak the
+    // meter reports is on it, so both are asked.
+    if (m.truePeak > SPEECH.truePeak || got.samplePeak > SPEECH.truePeak) {
       rmSync(tmpMp3);
-      ceilingDb -= m.truePeak - SPEECH.truePeak + 0.3;
+      // The encoder can add a couple of decibels of inter-sample peak to this voice's bright
+      // consonants, and which way to answer that depends on the take. When the limiter is holding
+      // a peak the samples sit at the ceiling, so the ceiling has to come down. When it is holding
+      // nothing the samples are where the gain put them, and only a little less loudness moves
+      // them. Both are lowered: the clip then ships a little under the target, which the check on
+      // the manifest allows.
+      const over = Math.max(m.truePeak, got.samplePeak) - SPEECH.truePeak + 0.3;
+      ceilingDb -= over;
+      targetDb -= over;
+      continue;
+    }
+    // A short file comes back from the encoder louder than it went in, by up to half a decibel.
+    // Only a file that would fail the check is asked for quieter, and the level it is asked for is
+    // measured against the level the check holds every clip to, not against the target this loop has
+    // already lowered: the encoder's overshoot stays the same however quiet the input, so comparing
+    // with a target that falls with the answer would chase it down until the attempts ran out.
+    // Asking for the difference also takes back whatever the peak retry above gave away.
+    const allowedDb = SPEECH.lufs + (isPiece(id) ? PIECE_MAX_OVER + CHECK_OVER : CHECK_OVER);
+    if (got.lufs > allowedDb) {
+      rmSync(tmpMp3);
+      targetDb -= got.lufs - allowedDb + 0.1;
       continue;
     }
     const file = speechFile(id, bytes);
     mkdirSync(join(outDir, SPEECH_DIR), { recursive: true });
     writeFileSync(join(outDir, file), bytes);
-    const got = measure(tmpMp3);
     rmSync(tmpMp3);
     return {
       file,
@@ -289,6 +384,21 @@ const fingerprint = (masters: string, clips: readonly Clip[]): string => {
 
 const filesOf = (assets: SpeechAssets): string[] => Object.values(assets.clips).map((c) => c.file);
 
+/**
+ * The voice the masters were made with, as the generator wrote it in its report, so the manifest
+ * names the voice that said these lines. A masters folder with no report of its own keeps the name
+ * of the voice before this one.
+ */
+function voiceOf(masters: string): string {
+  const path = join(masters, 'report.json');
+  if (!existsSync(path)) return 'qwen3-tts-1.7b-base';
+  const { generator, voice } = JSON.parse(readFileSync(path, 'utf8')) as {
+    generator?: string;
+    voice?: string;
+  };
+  return generator === 'drama-1' && voice ? 'drama-3-4bit-hq-storyteller' : 'qwen3-tts-1.7b-base';
+}
+
 interface SpeechReport {
   key: string;
   clips: Record<
@@ -318,7 +428,7 @@ export function buildSpeech(outDir: string, options: SpeechOptions = {}): Speech
   const missing = clipList.filter((clip) => !existsSync(join(masters, `${clip.id}.wav`)));
   if (missing.length > 0) {
     throw new Error(
-      `${missing.length} clips have no master in ${masters}, such as ${missing[0]!.id}. Make them with: python tools/voice/generate.py (see tools/voice/README.md)`,
+      `${missing.length} clips have no master in ${masters}, such as ${missing[0]!.id}. Make them with: python tools/voice/generate_drama.py (see tools/voice/README.md)`,
     );
   }
   const key = fingerprint(masters, clipList);
@@ -358,7 +468,7 @@ export function buildSpeech(outDir: string, options: SpeechOptions = {}): Speech
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
-  const assets = SpeechAssets.parse({ voice: 'qwen3-tts-1.7b-base', clips });
+  const assets = SpeechAssets.parse({ voice: voiceOf(masters), clips });
 
   // Remove files from older builds.
   const keep = new Set(filesOf(assets).map((f) => f.slice(`${SPEECH_DIR}/`.length)));

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -8,6 +8,7 @@ import {
   type AudioAssets,
   isPiece,
   KEPT_AT_MASTER_PACE,
+  PACE,
   PIECE_LUFS,
   paceOf,
   SPEECH,
@@ -18,7 +19,7 @@ import { Manifest } from '../../src/shared/manifest';
 import { audioAccount } from '../../tools/assets/check/budgets';
 import { loadMaps } from '../../tools/assets/check/maps';
 import { checkSpeechFiles, checkSpeechManifest } from '../../tools/assets/check/speech';
-import { decodeMono, hasFfmpeg } from '../../tools/assets/lib/ffmpeg';
+import { decodeMono, ffmpeg, hasFfmpeg, meter } from '../../tools/assets/lib/ffmpeg';
 import { shortHash } from '../../tools/assets/lib/hash';
 import { buildSpeech, MAX_HELD, PIECE_MAX_OVER } from '../../tools/assets/speech';
 import { wavBytes } from '../../tools/audio/dsp';
@@ -155,18 +156,30 @@ describe.skipIf(!hasFfmpeg())('packing the voice', () => {
     for (const [id, master] of Object.entries(masters)) {
       const clip = speech.clips[id]!;
       const seconds = master.length / SPEECH.rate;
+      // The mp3 encoder adds about twenty milliseconds of padding to every file, which is a larger
+      // share of a short clip than of a long one, so the allowance is a share of the master plus a
+      // fixed few milliseconds rather than a share alone.
+      const slack = 0.03 / seconds;
       const longer = clip.seconds / seconds;
-      expect(longer, `${id} is ${clip.seconds} s from a master of ${seconds} s`).toBeGreaterThan(paceOf(id) * 0.95);
-      expect(longer, `${id} is ${clip.seconds} s from a master of ${seconds} s`).toBeLessThan(paceOf(id) * 1.05);
+      expect(longer, `${id} is ${clip.seconds} s from a master of ${seconds} s`).toBeGreaterThan(
+        paceOf(id) * 0.95 - slack,
+      );
+      expect(longer, `${id} is ${clip.seconds} s from a master of ${seconds} s`).toBeLessThan(
+        paceOf(id) * 1.05 + slack,
+      );
       const pitch = pitchOf(decodeMono(join(r.out, clip.file), SPEECH.rate)) / pitchOf(master);
       expect(pitch, `${id} changed its pitch`).toBeGreaterThan(0.95);
       expect(pitch, `${id} changed its pitch`).toBeLessThan(1.05);
     }
     expect(paceOf('letter.a'), 'a letter has no pace').toBe(1);
-    expect(paceOf('word.frog'), 'a word is slowed').toBeGreaterThan(1);
-    expect(paceOf('line.the-duck-sat-on-a-rock'), 'a sentence is slowed more than a word').toBeGreaterThan(
-      paceOf('word.frog'),
-    );
+    expect(paceOf('sound.a'), 'a sound has no pace').toBe(1);
+    // Which kinds are slowed is the packer's business and it changes with the voice; that every kind
+    // it does slow is slowed by more than one is this test's business. An empty table is a voice
+    // that already speaks at the pace the game wants, so it has nothing to answer for.
+    for (const [kind, pace] of Object.entries(PACE)) {
+      expect(pace, `${kind} is slowed to be slower`).toBeGreaterThan(1);
+      expect(paceOf(`${kind}.a-clip`), `${kind} is slowed by what the table says`).toBe(pace);
+    }
   }, 60_000);
 
   it('says a word that slowing spoils at the pace of its master, and only a word the game says', () => {
@@ -175,7 +188,6 @@ describe.skipIf(!hasFfmpeg())('packing the voice', () => {
       expect(says.has(id), `${id} is a clip the game says`).toBe(true);
       expect(paceOf(id), `${id} is said at the pace of its master`).toBe(1);
     }
-    expect(paceOf('word.frog'), 'a word that is not on the list is still slowed').toBeGreaterThan(1);
   });
 
   it('names each file by what is in it, so a clip that changes is a new file and one that does not is cached for good', () => {
@@ -299,9 +311,25 @@ describe.skipIf(!hasFfmpeg())('packing the voice', () => {
     delete masters['word.frog'];
     const r = room(masters);
     expect(() => buildSpeech(r.out, { masters: r.masters, clips: SAYS })).toThrow(
-      /1 clips have no master.*word\.frog.*tools\/voice\/generate\.py/,
+      /1 clips have no master.*word\.frog.*tools\/voice\/generate_drama\.py/,
     );
   });
+
+  it('names in the manifest the voice that made the masters, as the generator wrote it', () => {
+    const r = room(ordinary());
+    writeFileSync(
+      join(r.masters, 'report.json'),
+      JSON.stringify({ generator: 'drama-1', voice: 'Drama3 4bit-hq storyteller (Mara)' }),
+    );
+    const assets = buildSpeech(r.out, { masters: r.masters, clips: SAYS, force: true });
+    expect(assets.voice, 'the manifest says which voice said these lines').toBe('drama-3-4bit-hq-storyteller');
+  }, 60_000);
+
+  it('keeps the old name for a masters folder made before the voice changed', () => {
+    const r = room(ordinary());
+    const assets = buildSpeech(r.out, { masters: r.masters, clips: SAYS, force: true });
+    expect(assets.voice, 'a masters folder with no report of its own is the Qwen3 voice').toBe('qwen3-tts-1.7b-base');
+  }, 60_000);
 
   it('refuses a master that is not mono at the rate the voice is made at', () => {
     const r = room(ordinary());
@@ -408,23 +436,57 @@ describe.skipIf(!hasFfmpeg())('checking the voice that was packed', () => {
     expect(said).toMatch(/word\.frog measures -?[\d.]+ LUFS and the manifest says/);
   }, 60_000);
 
-  it('notices a clip that begins or ends with a click, and one that starts off centre', () => {
+  it('fades the ends of a master that stops abruptly, and takes the offset out of one that rides high, so neither clicks', () => {
+    // The masters of the voice are cut by a generator and a model, so an abrupt end or a bias in the
+    // signal is the packer's to clean up: the same take cut a millisecond short, or recorded a hair
+    // off centre, must still ship. Both of these masters are damaged on purpose, and both must pass
+    // the check in the state they ship in.
     const abrupt = note(0.5, 0.5, 210, false);
-    const { dir, speech } = built({ ...ordinary(), 'letter.a': abrupt });
-    const said = checkSpeechFiles(dir, audioOf(speech))
+    const lifted = note(0.5, 0.3).map((v) => v + 0.1);
+    const { dir, speech } = built({ ...ordinary(), 'letter.a': abrupt, 'word.frog': lifted });
+    expect(checkSpeechFiles(dir, audioOf(speech)).found.map((f) => f.message)).toEqual([]);
+  }, 60_000);
+
+  it('notices a clip that ends with a click, and one that starts off centre, in a file the packer never touched', () => {
+    // These are encoded by hand, without the packer, because the packer now removes both faults;
+    // what is under test here is the check, and it must still see them in a file from anywhere else.
+    const masters = {
+      ...ordinary(),
+      'letter.a': note(0.5, 0.5, 210, false),
+      'word.frog': note(0.5, 0.3).map((v) => v + 0.1),
+    };
+    const r = room(masters);
+    mkdirSync(join(r.out, 'speech'), { recursive: true });
+    const clips: SpeechAssets['clips'] = {};
+    for (const id of Object.keys(masters)) {
+      const mp3 = join(r.out, 'speech', `${id}.mp3`);
+      ffmpeg([
+        '-i',
+        join(r.masters, `${id}.wav`),
+        '-codec:a',
+        'libmp3lame',
+        '-q:a',
+        '5',
+        '-ac',
+        '1',
+        '-ar',
+        String(SPEECH.rate),
+        mp3,
+      ]);
+      const pcm = decodeMono(mp3, SPEECH.rate);
+      clips[id] = {
+        file: `speech/${id}.mp3`,
+        bytes: statSync(mp3).size,
+        seconds: Math.round((pcm.length / SPEECH.rate) * 1000) / 1000,
+        lufs: Math.round(momentaryLoudness({ l: pcm, r: pcm }, SPEECH.rate) * 100) / 100,
+        truePeak: meter(mp3).truePeak,
+      };
+    }
+    const said = checkSpeechFiles(r.out, audioOf({ voice: 'drama-3-4bit-hq-storyteller', clips }))
       .found.map((f) => f.message)
       .join('\n');
-    expect(said).toMatch(/letter\.a begins loud/);
     expect(said).toMatch(/letter\.a ends loud/);
-    expect(said).not.toMatch(/word\.frog/);
-
-    const lifted = note(0.5, 0.3).map((v) => v + 0.1);
-    const off = built({ ...ordinary(), 'letter.a': lifted });
-    expect(
-      checkSpeechFiles(off.dir, audioOf(off.speech))
-        .found.map((f) => f.message)
-        .join('\n'),
-    ).toMatch(/letter\.a has an offset/);
+    expect(said).toMatch(/word\.frog has an offset/);
   }, 60_000);
 
   it('does not look at a file that is not there, since the check on the files of the build says so', () => {

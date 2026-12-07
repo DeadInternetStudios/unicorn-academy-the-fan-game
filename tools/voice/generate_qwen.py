@@ -177,6 +177,23 @@ def kind_of(clip_id: str) -> str:
     return clip_id.split(".")[0]
 
 
+# How many times longer than its master the game makes a clip of each kind, mirrored from PACE in
+# src/shared/audio.ts. Only the packer changes a master's pace; the generator reads it to know how long a take would
+# be once the game has slowed it, because the packer's own check fails any clip longer than ten seconds
+# (tools/assets/check/speech.ts).
+#
+# It is empty because the game slows nothing: the Qwen3 voice spoke at about four words a second and a child wants
+# about two and a half, so every kind used to be stretched; the Drama 3 voice already speaks at that pace (about
+# 1.7 to 2.2 words a second by measurement), so stretching it again would put the game a third slower than it is.
+# A generator working from an older voice has to put the numbers back here and in PACE, and keep the two equal.
+GAME_PACE: dict[str, float] = {}
+
+
+def pace_of(kind: str) -> float:
+    """How much the game slows a clip of this kind. Letters and sounds are left as they are said."""
+    return GAME_PACE.get(kind, 1.0)
+
+
 def line_bounds(text: str) -> tuple[float, float]:
     words = len(text.split())
     return 0.2 * words, 0.7 * words + 1.0
@@ -484,6 +501,18 @@ class Maker:
         else:
             phonemes, writes = GROUPS[key]
             verdicts = self._sound_phrases(clip_id, key, line["text"], phonemes, writes)
+        if not verdicts:
+            # No take was kept, and the clip still has to be made, so the whole take is kept and a person can hear
+            # what the voice did with the sound. Every other maker always hands back a take; this is the floor.
+            raw = next((take for take in (self.clone(line["text"], "calm", self.seed_of(clip_id, i + MAX_TAKES), 300)
+                                          for i in range(3)) if take is not None), None)
+            if raw is None:
+                raise RuntimeError(f"the server sent no audio for {clip_id}, so its sound could not be kept")
+            seed = self.seed_of(clip_id, MAX_TAKES)
+            piece = dsp.normalise(lengthen(self.tidy(raw, self.phonemes(line["text"])), 0.24), -3.0)
+            only = self._sound_verdict(clip_id, piece, seed, phonemes)
+            only.flags.append("no sound was timed in any take, so the whole take was kept")
+            verdicts = [only]
         chosen, good, status = choose(verdicts)
         if len(chosen.audio) < 0.24 * SAMPLE_RATE:
             # No clip under 0.15 s can ship, and the shortest sounds come out under it (`p` and
@@ -634,6 +663,7 @@ class Maker:
         phonemes, writes = GROUPS[key]
         carriers = ("pink", "sink", "bank", "think") if key == "nk" else ("ring", "sing", "king", "wing")
         verdicts: list[Verdict] = []
+        holds: list[Verdict] = []
         for i in range(MAX_TAKES):
             seed = self.seed_of(clip_id, i)
             word = carriers[i % len(carriers)]
@@ -644,6 +674,17 @@ class Maker:
             toks = self.phones_timed(audio)
             ng = next((n for n, (t, _, _) in enumerate(toks) if reduce_sounds(t) == "ŋ"), None)
             if ng is None:
+                # Not every voice says a clean coda here: the sound listener wrote n for wing and nothing at all for
+                # some takes, and a run that threw every take away left the clip with no take to choose from. The end
+                # of the word is kept as it came, so a clip is made and a person can judge it as the report says.
+                tail = audio[int(max(0.0, len(audio) / SAMPLE_RATE - 0.20) * SAMPLE_RATE):]
+                tail = dsp.normalise(dsp.fade(lengthen(tail, 0.22), head=0.008, tail=0.04), -3.0)
+                hold = self._sound_verdict(clip_id, tail, seed, phonemes)
+                hold.flags.append(f"no {phonemes} timed in {word!r}, so the end of the word was kept")
+                hold.understood = shape_of(hold.sounds) in writes
+                hold.error = 0.0 if hold.understood else 1.0
+                hold.extra["source"] = word
+                holds.append(hold)
                 continue
             # As with a vowel, the listener writes `ŋ` for a frame at its centre; the sound runs from halfway to its neighbours.
             centre = (toks[ng][1] + toks[ng][2]) / 2
@@ -667,7 +708,7 @@ class Maker:
             verdicts.append(v)
             if sum(x.valid for x in verdicts) >= WANTED_GOOD:
                 break
-        return verdicts
+        return verdicts or holds
 
     def _sound_phrases(self, clip_id: str, key: str, text: str, phonemes: str, writes: set[str]) -> list[Verdict]:
         """A group sound (`sh`, `oo`, `ing`): said in its 'as in' phrase and cut where the aligner hears its first word end."""
@@ -775,6 +816,21 @@ class Maker:
 
     def fill_times(self, report: dict, remember) -> None:
         """Where each word of every sentence is, from the aligner hearing the master that was kept."""
+        # The row's own length is only what some earlier run wrote down, and two runs over one folder, or a row
+        # written before a master was cut to its words, can leave it saying something the file no longer is. The file
+        # is the truth: a row whose length disagrees is corrected here, before anything is timed against it.
+        fixed = 0
+        for cid, e in report.items():
+            master = self.out / f"{cid}.wav"
+            if e.get("kind") != "line" or not master.exists():
+                continue
+            length = sf.info(str(master)).duration
+            if abs(length - e.get("seconds", 0.0)) > 0.005:
+                e["seconds"] = round(length, 3)
+                fixed += 1
+        if fixed:
+            print(f"{fixed} sentence rows had a length the master does not have; set them to the master's", flush=True)
+            remember()
         todo = [cid for cid, e in report.items() if e.get("kind") == "line" and "words" not in e and (self.out / f"{cid}.wav").exists()]
         if not todo:
             return

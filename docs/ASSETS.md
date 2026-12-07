@@ -9,7 +9,7 @@ Where every picture, sound and word of the game comes from, and what keeps the d
 | Unicorn, grown-up, scenery and effect sprites | A software 3D rasterizer in `tools/art`, which renders hard-pixel frames from meshes written as code | The licence of the repository |
 | Maps | TypeScript in `tools/maps/author`, compiled to `public/assets/maps` | The licence of the repository |
 | Music, ambience and sound effects | The synthesizer in `src/audio/synth` and the scores and patches in `tools/audio` | The licence of the repository |
-| The spoken lessons | The speech model Qwen3-TTS 1.7B, in a voice designed for the game and cloned from two reference clips in `tools/voice/refs`, run once and offline. `tools/voice/README.md` pins the versions | The files are the game's. The model is Apache License 2.0 |
+| The spoken lessons | The speech model Fish Audio Drama 3 at 4bit-hq, in its `storyteller` preset voice, spoken to over the local emotive-speech server once and offline. `tools/voice/README.md` pins the versions | The files are the game's. The model is under the Fish Audio Community License, version 1.0, and is not in the build |
 | The type | Fredoka, from the `@fontsource-variable/fredoka` package, and the title lettering cut from it by `tools/art/wordmark.py` | SIL Open Font License 1.1 |
 | The tone matrix | Adapted from ToneMatrix Redux by Wolfy | GPL-3.0-only, in `src/wonder/games/tonematrix` |
 
@@ -25,7 +25,7 @@ All sizes are as sent compressed. `pnpm build` prints them for each release, and
 |---|---|---|
 | To the first playable moment: the page, the code, the herd, the forest and its sound | about 4.5 MiB | about 50 |
 | Kept on the device for play with no connection | about 14.9 MiB | about 170 |
-| Spoken lessons, kept as they are heard or all at once | about 35.1 MiB | about 3,530 |
+| Spoken lessons, kept as they are heard or all at once | about 34.4 MiB | about 3,530 |
 
 `pnpm assets:validate` holds the assets to these budgets (`tools/assets/check/budgets.ts`) before the app itself is counted, and `pnpm build` runs it first.
 

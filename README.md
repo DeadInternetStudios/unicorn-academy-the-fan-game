@@ -54,7 +54,7 @@ The automated tests drive the game in Chromium and WebKit at phone, tablet and d
 |---|---|
 | The first playable moment (page, code, the herd, the forest and its sound) | about 4.5 MiB |
 | The whole game, kept on the device for play with no connection | about 14.9 MiB |
-| The spoken lessons, kept as they are heard or all at once when a parent asks | about 35.1 MiB |
+| The spoken lessons, kept as they are heard or all at once when a parent asks | about 34.4 MiB |
 
 Pictures are lossless WebP, sound is packed at the rate the audio engine plays at, Phaser is a file of its own that a new release borrows from the one before, and the spoken lessons are never part of what a first visit downloads. [`docs/ASSETS.md`](docs/ASSETS.md) says how each number is kept down, and `pnpm build` fails when the build grows past its budgets.
 
@@ -116,6 +116,6 @@ Dependencies point one way, from `shared` to `content` to `domain` or `learning`
 
 The code is under the GNU Affero General Public License version 3, in `LICENSE`. The pictures and the music are drawn and played by that code and are under the same licence. The files of the tone matrix are adapted from [ToneMatrix Redux](https://github.com/lupine-dev/ToneMatrixRedux) by Wolfy, which is under the GNU General Public License version 3. They are marked `GPL-3.0-only`, and `src/wonder/games/tonematrix/NOTICE.md` lists them with the licence text in `LICENSES/GPL-3.0-only.txt`.
 
-The game carries Phaser (MIT), zod (MIT), idb (ISC) and the Fredoka typeface (SIL Open Font License 1.1). The spoken lessons were made with Qwen3-TTS (Apache License 2.0), in a voice designed for the game. [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) holds their notices, it is written from the installed packages, a test keeps it current, and the About page of the game shows it.
+The game carries Phaser (MIT), zod (MIT), idb (ISC) and the Fredoka typeface (SIL Open Font License 1.1). The spoken lessons were made with Fish Audio Drama 3 (Fish Audio Community License, version 1.0), in a written voice the server keeps as its storyteller preset. Built with Fish Audio. [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) holds their notices, it is written from the installed packages, a test keeps it current, and the About page of the game shows it.
 
 The name Unicorn Academy and the characters it is inspired by belong to their owners, and the licence of this repository gives no right to them. Ask the owners before you sell anything made from this game.
