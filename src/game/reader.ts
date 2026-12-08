@@ -1,4 +1,5 @@
 import { CHAPTERS, chapterAt, STAGES } from '../content/reading';
+import type { Span } from '../content/reading/times';
 import { evenSpans, timesOf } from '../content/reading/times';
 import type { ClipId } from '../learning';
 import {
@@ -19,6 +20,7 @@ import {
   itemClip,
   itemOpening,
   joined,
+  type LineItem,
   PROMPTS,
   planRound,
   praise,
@@ -388,8 +390,15 @@ export class Reader {
    */
   private marksOf(item: ReadItem, seconds: number, delay: number): Mark[] {
     if (item.kind === 'word') return [{ at: null, after: delay, seconds }];
-    const spans = timesOf(idOf(item), item.line.words.length) ?? evenSpans(wordsOfLine(item.line.text), seconds);
-    return spans.map(([from, to], at) => ({ at, after: delay + from, seconds: to - from }));
+    return this.spansOf(item, seconds).map(([from, to], at) => ({ at, after: delay + from, seconds: to - from }));
+  }
+
+  /**
+   * When each word of a sentence is said in the clip that reads it: the times the voice was
+   * measured at, or an even pace over the clip for a sentence that has none.
+   */
+  private spansOf(item: LineItem, seconds: number): readonly Span[] {
+    return timesOf(idOf(item), item.line.words.length) ?? evenSpans(wordsOfLine(item.line.text), seconds);
   }
 
   private touch(at: number): void {
@@ -405,11 +414,10 @@ export class Reader {
       this.cue({ kind: 'bounced', at });
       return;
     }
-    // A tile says its sound, again when it is touched again. A word of a sentence only ticks, since
-    // saying it would read the sentence for the player.
-    const clip = item.kind === 'word' ? tileClip(item.word.tiles[at]!) : null;
-    if (clip && this.deps.voice.audible) this.say([clip]);
-    else this.quietly(() => this.deps.sounds.tile(at, reading.units));
+    // A tile says its sound, again when it is touched again. A word of a sentence says that word,
+    // and nothing else: the player hears the word under their finger and the sentence is still
+    // theirs to read at the end.
+    this.sayTapped(item, at, reading.units);
     this.cue({ kind: result === 'again' ? 'again' : 'touched', at });
     if (result === 'last') this.after('join', JOIN_AFTER_MS, () => this.join());
   }
@@ -422,7 +430,7 @@ export class Reader {
     this.session = { ...s, joined: true };
     this.quietly(() => this.deps.sounds.join());
     this.cue({ kind: 'joined' });
-    this.say(joined(s.reading, item, this.first), this.follow(this.turn, item));
+    this.say(joined(item, this.first), this.follow(this.turn, item));
   }
 
   private help(): void {
@@ -441,14 +449,64 @@ export class Reader {
    */
   private hear(): void {
     const s = this.session;
-    if (s?.phase !== 'reading' || s.reading.phase !== 'saying' || !this.deps.voice.audible) return;
-    const reading = hear(s.reading);
+    if (s?.phase !== 'reading' || !this.deps.voice.audible) return;
     const item = itemOf(s);
+    // A player still sounding out the tiles can hear the whole whenever they want, and it costs
+    // them nothing: they are asking what the word is, not skipping the work of building it.
+    if (s.reading.phase === 'touching') {
+      this.say([itemClip(item)], this.follow(this.turn, item));
+      return;
+    }
+    const reading = hear(s.reading);
     if (reading !== s.reading) {
       this.session = { ...s, reading };
       this.quietly(() => this.deps.sounds.hint());
     }
     this.say([itemClip(item)], this.follow(this.turn, item));
+  }
+
+  /**
+   * Says what was touched. A tile of a word says its sound, and a word of a sentence says that word
+   * out of the clip that reads the sentence, from where in the clip the word is said, so the player
+   * hears the word under their finger and never the sentence it sits in.
+   */
+  private sayTapped(item: ReadItem, at: number, units: number): void {
+    const voice = this.deps.voice;
+    if (item.kind === 'word') {
+      const clip = item.word.tiles[at] ? tileClip(item.word.tiles[at]!) : null;
+      if (clip !== null && voice.audible) this.say([clip], this.follow(this.turn, item));
+      else this.quietly(() => this.deps.sounds.tile(at, units));
+      return;
+    }
+    if (!voice.audible || !voice.sayFrom) {
+      this.quietly(() => this.deps.sounds.tile(at, units));
+      return;
+    }
+    // The sentence is one clip, and the times say where in it each word is said.
+    const spans = this.spansOf(item, 1);
+    const span = spans[at];
+    if (!span) {
+      this.quietly(() => this.deps.sounds.tile(at, units));
+      return;
+    }
+    const [from, to] = span;
+    this.sayFrom(itemClip(item), from, to - from, (clip, _seconds, delay) => {
+      const s = this.session;
+      if (clip !== itemClip(item) || s?.phase !== 'reading') return;
+      this.cue({ kind: 'voiced', marks: [{ at, after: delay, seconds: to - from }] });
+    });
+  }
+
+  /** A clip from a point in it, with the whole of it as its length when the length is not known. */
+  private sayFrom(
+    clip: ClipId,
+    from: number,
+    seconds: number,
+    began?: (clip: ClipId, seconds: number, delay: number) => void,
+  ): void {
+    const voice = this.deps.voice;
+    if (!voice.sayFrom) return;
+    this.quietly(() => voice.sayFrom?.(clip, from, seconds, began));
   }
 
   /**
@@ -681,7 +739,7 @@ export class Reader {
     const caption = found
       ? praiseCaption(s.said)
       : saying
-        ? captionOf(joined(reading, item, false))
+        ? captionOf(joined(item, false))
         : captionOf([word ? PROMPTS.touch.id : PROMPTS.words.id]);
     return {
       screen: 'item',
@@ -696,7 +754,7 @@ export class Reader {
       stage,
       chapter: chapterAt(stage.n).title,
       canHelp: !found && reading.phase === 'touching' && !reading.rung.lights && !reading.helped,
-      canHear: saying && speech,
+      canHear: !found && speech,
       canShow: saying && word,
       canApprove: saying && joinedUp,
       canAskAgain: saying && joinedUp,

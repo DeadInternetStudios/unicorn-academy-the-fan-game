@@ -14,13 +14,12 @@ import {
   textOf,
 } from '../lines';
 import type { Reward } from './finish';
-import type { Reading } from './item';
 import type { ReadItem } from './items';
 import { ALL_PROMPTS, chapterPrompt, PROMPTS } from './prompts';
 
 /**
- * What the voice says while the player reads. It is warm and short, it always says the word, and it
- * never says a try was wrong. A line is a list of clips that are played one after another, and
+ * What the voice says while the player reads. It is warm and short, it says the word once the player
+ * has read it or asks for it, and it never says a try was wrong. A line is a list of clips that are played one after another, and
  * chance only picks between kind words: `random` returns a number from 0 up to but not including 1.
  */
 
@@ -62,13 +61,13 @@ export const itemOpening = (item: ReadItem, first: boolean): ClipId[] => {
 };
 
 /**
- * Said when the last tile or word is touched. A word that the level says aloud is said first, and
- * then what to do. The first time the player ever gets here, they are told what to tap when they
- * have said it.
+ * Said when the last tile or word is touched: what to do next, and never the thing itself. The word
+ * is the player's to say, so the voice asks for it and leaves them to it, and they can hear it by
+ * asking with the hear button. The first time the player ever gets here, they are told what to tap
+ * when they have said it.
  */
-export function joined(reading: Reading, item: ReadItem, firstEver: boolean): ClipId[] {
-  const what =
-    item.kind === 'word' ? [...(reading.heard ? [itemClip(item)] : []), PROMPTS.say.id] : [PROMPTS.together.id];
+export function joined(item: ReadItem, firstEver: boolean): ClipId[] {
+  const what = item.kind === 'word' ? [PROMPTS.say.id] : [PROMPTS.together.id];
   return firstEver ? [...what, PROMPTS.tick.id] : what;
 }
 

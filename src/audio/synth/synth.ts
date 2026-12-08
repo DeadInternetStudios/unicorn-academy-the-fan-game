@@ -15,6 +15,11 @@ export interface SynthGraph {
   /** Music a game plays by itself. */
   readonly music: AudioNode;
   /**
+   * The narrating voice, which has a level of its own. It is never ducked or crowded out, since it is
+   * the thing a child most needs to hear.
+   */
+  readonly voice: AudioNode;
+  /**
    * Whether sound made now would be heard, which it would not be on a context that is waiting for a
    * touch.
    */

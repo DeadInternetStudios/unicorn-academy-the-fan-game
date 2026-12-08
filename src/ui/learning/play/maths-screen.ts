@@ -401,7 +401,10 @@ export class MathsTable implements MathsScreen {
         h('div', { class: 'read-actions' }, again, other),
       ),
     );
-    again.focus({ preventScroll: true });
+    // The panel takes the focus, and not "Play again". The finger that answered the last question is
+    // still on the glass where that button has just been drawn, and a finger does not choose what to
+    // do next by lifting: what is under it when the next screen arrives is not what it pressed.
+    parts.panel.focus({ preventScroll: true });
   }
 
   /**

@@ -293,6 +293,7 @@ const services: ParentServices = {
   },
   now: () => Date.now(),
   confirmSound: () => void calls.push('confirm sound'),
+  confirmVoice: () => void calls.push('confirm voice'),
   download(file) {
     downloads.push(file);
   },

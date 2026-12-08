@@ -20,7 +20,7 @@ const make = () => {
 };
 
 /** What the synth keeps for good, and so is never a leftover of a sound. */
-const KEPT = new Set(['destination', 'bus-effects', 'bus-music', 'convolver', 'shaper']);
+const KEPT = new Set(['destination', 'bus-effects', 'bus-music', 'bus-voice', 'convolver', 'shaper']);
 
 /** The notes of the key the rest of the game is in, as numbers from the C an octave counts from. */
 const IN_KEY = new Set([0, 2, 4, 7, 9]);

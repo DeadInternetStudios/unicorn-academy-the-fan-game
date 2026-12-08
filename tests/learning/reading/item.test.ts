@@ -156,15 +156,15 @@ describe('one word or sentence being read', () => {
   });
 
   describe('saying it out loud', () => {
-    it('is said by the voice on its own when the tiles of a new word join, and never for a sentence', () => {
-      expect(joined(0).heard).toBe(true);
+    it("is never said by the voice on its own when the tiles join, since saying the word is the player's", () => {
+      expect(joined(0).heard).toBe(false);
       expect(joined(1).heard).toBe(false);
       expect(joined(0, 'line').heard).toBe(false);
     });
 
-    it('lets the player hear a word again for nothing when the voice said it already, and counts it as help when it did not', () => {
+    it('counts hearing it as help when the player had to ask, and not again after that', () => {
       const said = hear(joined(0));
-      expect(said.hints).toBe(0);
+      expect(said).toMatchObject({ heard: true, hints: 1 });
       const told = hear(joined(1));
       expect(told).toMatchObject({ heard: true, hints: 1 });
       expect(hear(told).hints, 'hearing it again is not more help').toBe(1);
@@ -179,9 +179,9 @@ describe('one word or sentence being read', () => {
       expect(show(line)).toBe(line);
     });
 
-    it('can be heard and shown only once the tiles have joined', () => {
+    it('can be heard only once the tiles have joined, and shown only then as well', () => {
       const r = begin('word', 3, 2);
-      expect(hear(r)).toBe(r);
+      expect(hear(r), 'the card offers the hear button itself while the tiles are touched').toBe(r);
       expect(show(r)).toBe(r);
     });
 

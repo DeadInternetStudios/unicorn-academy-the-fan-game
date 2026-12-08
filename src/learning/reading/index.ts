@@ -25,7 +25,17 @@ export {
 } from './course';
 export { finishItem, type Reward } from './finish';
 export { approve, askAgain, attemptOf, begin, glowing, hear, help, type Reading, show, touch } from './item';
-export { idOf, keyOf, lineItem, type ReadItem, stageOf, touchesOf, withItem, wordItem } from './items';
+export {
+  idOf,
+  keyOf,
+  type LineItem,
+  lineItem,
+  type ReadItem,
+  stageOf,
+  touchesOf,
+  withItem,
+  wordItem,
+} from './items';
 export { GEMS, prizeOf, treasureOf } from './prizes';
 export { ALL_PROMPTS, chapterPrompt, PROMPTS } from './prompts';
 export { PACE_AFTER, PACES, paceOf, planRound, ROUND_SIZE, SENTENCES, SLOW_SHARE, UNLOCK } from './round';

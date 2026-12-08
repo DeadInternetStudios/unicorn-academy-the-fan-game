@@ -119,5 +119,7 @@ export interface ParentServices {
   now(): number;
   /** A short sound for a setting that was just changed, so the new level can be heard. */
   confirmSound(): void;
+  /** A short thing said for the voice level, so the new level can be heard, or null with no voice. */
+  confirmVoice: (() => void) | null;
   download(file: { filename: string; text: string }): void;
 }

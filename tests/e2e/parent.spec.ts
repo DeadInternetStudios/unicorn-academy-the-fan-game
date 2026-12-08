@@ -161,6 +161,8 @@ test.describe('sound', () => {
     await expect.poll(() => page.evaluate(() => window.__ua!.settings.get().musicVolume)).toBe(0.4);
     await page.getByLabel('Effects', { exact: true }).fill('25');
     await expect.poll(() => page.evaluate(() => window.__ua!.settings.get().effectsVolume)).toBe(0.25);
+    await page.getByLabel('Voice', { exact: true }).fill('65');
+    await expect.poll(() => page.evaluate(() => window.__ua!.settings.get().voiceVolume)).toBe(0.65);
 
     await page.getByRole('switch', { name: 'Gentler effects' }).click();
     await expect.poll(() => page.evaluate(() => window.__ua!.settings.get().reducedEffects)).toBe(true);
@@ -181,6 +183,7 @@ test.describe('sound', () => {
     await openParent(page);
     await expect(page.getByLabel('Music', { exact: true })).toHaveValue('40');
     await expect(page.getByLabel('Effects', { exact: true })).toHaveValue('25');
+    await expect(page.getByLabel('Voice', { exact: true })).toHaveValue('65');
     await expect(page.getByRole('switch', { name: 'Sound off' })).toHaveAttribute('aria-checked', 'true');
     await expect(page.getByRole('switch', { name: 'Gentler effects' })).toHaveAttribute('aria-checked', 'true');
     expect(noise).toEqual([]);

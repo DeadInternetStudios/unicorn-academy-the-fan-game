@@ -12,10 +12,10 @@ import { AMBIENCE_TRIM, type AudioMix, volumeGain } from './mix';
 import type { SynthGraph } from './synth/synth';
 
 /**
- * The thin layer over Web Audio. It owns the context, the four buses (master, music, ambience,
- * effects), what is decoded, and the voices that are sounding. Everything with a decision in it
- * (what plays, how crowded the mix may be, which map gets which loop) lives above it, so this file
- * stays small enough to read in one sitting.
+ * The thin layer over Web Audio. It owns the context, the five buses (master, music, ambience,
+ * effects, voice), what is decoded, and the voices that are sounding. Everything with a decision in
+ * it (what plays, how crowded the mix may be, which map gets which loop) lives above it, so this
+ * file stays small enough to read in one sitting.
  */
 
 export type Slot = 'music' | 'ambience';
@@ -139,15 +139,22 @@ export class WebAudioEngine implements Engine {
   private ctx: AudioContext | null = null;
   /**
    * `wonder` is the music a full-screen game plays itself: it follows the music level and is not
-   * ducked.
+   * ducked. `voice` is the narrating voice, which has a level of its own and is never ducked, since
+   * it is the thing a child most needs to hear.
    */
-  private buses: { master: GainNode; music: GainNode; ambience: GainNode; effects: GainNode; wonder: GainNode } | null =
-    null;
+  private buses: {
+    master: GainNode;
+    music: GainNode;
+    ambience: GainNode;
+    effects: GainNode;
+    wonder: GainNode;
+    voice: GainNode;
+  } | null = null;
   private ducked = 1;
   private failed = false;
   private wantRunning = false;
   private decoded = 0;
-  private mix: AudioMix = { musicVolume: 0.7, effectsVolume: 0.8, muted: false };
+  private mix: AudioMix = { musicVolume: 0.7, effectsVolume: 0.8, voiceVolume: 1, muted: false };
   private readonly sheets = new Map<SheetId, AudioBuffer>();
   private readonly loops = new Map<LoopId, AudioBuffer>();
   private readonly pending = new Map<string, Promise<ArrayBuffer | null>>();
@@ -209,7 +216,7 @@ export class WebAudioEngine implements Engine {
       g.connect(master);
       return g;
     };
-    this.buses = { master, music: bus(), ambience: bus(), effects: bus(), wonder: bus() };
+    this.buses = { master, music: bus(), ambience: bus(), effects: bus(), wonder: bus(), voice: bus() };
     this.ctx = ctx;
     this.applyMix(true);
   }
@@ -218,7 +225,13 @@ export class WebAudioEngine implements Engine {
     const ctx = this.ctx;
     const buses = this.buses;
     if (!ctx || !buses || this.failed) return null;
-    return { ctx, effects: buses.effects, music: buses.wonder, playable: () => ctx.state === 'running' };
+    return {
+      ctx,
+      effects: buses.effects,
+      music: buses.wonder,
+      voice: buses.voice,
+      playable: () => ctx.state === 'running',
+    };
   }
 
   suspend(): void {
@@ -256,6 +269,7 @@ export class WebAudioEngine implements Engine {
     set(this.buses.wonder, volumeGain(this.mix.musicVolume));
     set(this.buses.effects, volumeGain(this.mix.effectsVolume));
     set(this.buses.ambience, volumeGain(this.mix.effectsVolume) * AMBIENCE_TRIM * this.ducked);
+    set(this.buses.voice, volumeGain(this.mix.voiceVolume));
   }
 
   private bytes(file: string): Promise<ArrayBuffer | null> {

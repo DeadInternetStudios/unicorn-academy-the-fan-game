@@ -202,6 +202,7 @@ export interface FakeRig {
   readonly ctx: FakeContext;
   readonly effects: FakeNode;
   readonly music: FakeNode;
+  readonly voice: FakeNode;
   graph(): SynthGraph;
   hear(on: boolean): void;
 }
@@ -210,16 +211,19 @@ export function fakeRig(): FakeRig {
   const ctx = new FakeContext();
   const effects = ctx.make('bus-effects');
   const music = ctx.make('bus-music');
+  const voice = ctx.make('bus-voice');
   const graph: SynthGraph = {
     ctx: ctx as unknown as BaseAudioContext,
     effects: effects as unknown as AudioNode,
     music: music as unknown as AudioNode,
+    voice: voice as unknown as AudioNode,
     playable: () => ctx.state === 'running',
   };
   return {
     ctx,
     effects,
     music,
+    voice,
     graph: () => graph,
     hear: (on) => {
       ctx.state = on ? 'running' : 'suspended';

@@ -117,10 +117,11 @@ export function react(e: Heard, s: Scene): void {
           sound.fx('boing', { pan, gain: 0.45, pitch: 7 + rng.int(5) });
           break;
         case 'fairy':
+          // A fairy is air: one soft breath of a note and a second one over it, not a run of bells
+          // two octaves up, which rang out like a doorbell and drowned whatever else was playing.
           ringAt(fx, rng, e.x, e.y, color, 30);
-          [0, 1, 2, 3, 4].forEach((n, i) => {
-            sound.note('bell', scaleNote(ROOT + 24, n), { pan, gain: 0.6, delay: i * 0.07, seconds: 0.9 });
-          });
+          sound.note('flute', scaleNote(ROOT + 12, 0), { pan, gain: 0.34, seconds: 0.5 });
+          sound.note('flute', scaleNote(ROOT + 12, 2), { pan, gain: 0.26, delay: 0.11, seconds: 0.6 });
           break;
         case 'fish':
           sound.note('pluck', scaleNote(ROOT + 12, 3), { pan, gain: 0.5, seconds: 0.4 });
@@ -194,7 +195,8 @@ export function react(e: Heard, s: Scene): void {
     case 'bless': {
       ringAt(fx, rng, e.x, e.y, PRIZE.fairy.color, 24);
       glintsAt(fx, rng, e.x, e.y, COLORS.white, 8, 0.8);
-      sound.note('bell', scaleNote(ROOT + 12, 4 + rng.int(6)), { pan, gain: 0.55, seconds: 1 });
+      // The same breath the fairy speaks with, so a blessing sounds like her and not like a bell.
+      sound.note('flute', scaleNote(ROOT + 12, 1 + rng.int(3)), { pan, gain: 0.3, seconds: 0.7 });
       return;
     }
     case 'leave': {

@@ -336,6 +336,7 @@ interface Ua {
 interface Settings {
   musicVolume: number;
   effectsVolume: number;
+  voiceVolume: number;
   muted: boolean;
   reducedEffects: boolean;
   startFresh: boolean;

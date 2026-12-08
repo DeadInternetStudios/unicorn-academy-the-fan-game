@@ -558,7 +558,10 @@ describe('the sound manifest', () => {
   it('notices two sounds too close for a decoder to tell apart, and one that runs off the end', () => {
     const m = fresh();
     const sprites = m.audio!.sheets.core.sprites;
-    sprites['tap.0'] = { start: sprites['hoof-grass.0']!.start + 0.05, duration: 0.13 };
+    // Laid to run right up to the start of the next sound, whatever length that sound is, which is
+    // nearer than a decoder can tell apart.
+    const after = sprites['hoof-grass.2']!;
+    sprites['tap.0'] = { start: after.start - 0.13, duration: 0.13 };
     sprites['refusal.0'] = { start: m.audio!.sheets.core.seconds - 0.05, duration: 0.24 };
     const found = messages(checkAudioManifest(m.audio!));
     expect(found).toMatch(/tap\.0 and .* are .* s apart in sheet core/);

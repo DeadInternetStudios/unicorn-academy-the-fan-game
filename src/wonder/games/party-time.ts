@@ -594,6 +594,21 @@ export class PartyTime extends Wonder {
           });
         });
         break;
+      case 'fairy':
+        // Two soft notes on a breath, low enough to sit under the party instead of sparkling over
+        // it the way the butterfly's twinkle does.
+        this.env.sound.note('flute', scaleNote(ROOT + 12, 2 + (g.id % 3)), {
+          gain: 0.34,
+          pan,
+          seconds: 0.55,
+        });
+        this.env.sound.note('flute', scaleNote(ROOT + 12, 5 + (g.id % 3)), {
+          gain: 0.24,
+          pan,
+          delay: 0.12,
+          seconds: 0.6,
+        });
+        break;
       default:
         this.env.sound.fx('twinkle', { gain: 0.5, pan, step: g.id });
     }

@@ -102,6 +102,7 @@ export async function boot(ui: Ui): Promise<void> {
     play,
     durable,
     audio: sound.audio,
+    voice: sound.voice,
     offline,
     input,
   });

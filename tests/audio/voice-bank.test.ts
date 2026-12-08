@@ -94,7 +94,7 @@ function bankRig(patch: Partial<VoiceBankDeps> = {}, seconds = 0.5): Rig {
 const file = (id: ClipId): string => `speech/${id}.0123456789.mp3`;
 
 describe('saying a line', () => {
-  it("fetches the clip, decodes it and starts it into the effects bus, so the volume the player set is the voice's too", async () => {
+  it('fetches the clip, decodes it and starts it into the voice bus, which has a level of its own', async () => {
     const r = bankRig();
     r.bank.say(['word.frog']);
     await r.settle();
@@ -105,7 +105,7 @@ describe('saying a line', () => {
     const gain = source!.connections[0] as FakeNode;
     expect(gain.kind).toBe('gain');
     expect(gain.connections).toHaveLength(1);
-    expect(gain.connections[0]).toBe(r.rig.effects);
+    expect(gain.connections[0]).toBe(r.rig.voice);
   });
 
   it('says clips one after another with a gap between them, and never two at once', async () => {

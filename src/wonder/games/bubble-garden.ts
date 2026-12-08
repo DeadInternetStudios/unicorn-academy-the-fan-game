@@ -661,17 +661,17 @@ export class BubbleGarden extends Wonder {
   }
 
   /**
-   * A fairy has come out of her bubble: a ring of light, a run of bells, and the flowers shine in
-   * turn.
+   * A fairy has come out of her bubble: a ring of light, a little run of soft notes, and the flowers
+   * shine in turn.
    */
   private fairyArrives(at: { x: number; y: number }): void {
     ringAt(this.fx, this.env.rng, at.x, at.y, PRIZE.fairy.color, 34);
-    [0, 2, 4, 5, 7].forEach((n, i) => {
+    [0, 2, 4].forEach((n, i) => {
       this.env.sound.note('bell', scaleNote(ROOT + 12, n), {
         pan: this.pan(at.x),
-        gain: 0.55,
-        delay: 0.1 + i * 0.08,
-        seconds: 1,
+        gain: 0.32,
+        delay: 0.1 + i * 0.12,
+        seconds: 0.9,
       });
     });
     this.flowerChorus();
@@ -679,7 +679,7 @@ export class BubbleGarden extends Wonder {
 
   /**
    * Every flower shines and sings in turn, from the left of the meadow to the right, a note higher
-   * each time.
+   * each time. It is kept soft, since it plays under whatever the player just touched.
    */
   private flowerChorus(): void {
     // Two fairies asked together, or a fairy and the finale, sing it once.
@@ -687,11 +687,11 @@ export class BubbleGarden extends Wonder {
     this.chorusAt = this.time;
     const flowers = [...this.garden.blooms].filter((f) => f.ready).sort((a, b) => a.head.x - b.head.x);
     flowers.forEach((f, i) => {
-      this.script.at(this.script.now + 0.25 + i * 0.09, () => {
+      this.script.at(this.script.now + 0.25 + i * 0.12, () => {
         f.glow = 1;
         this.env.sound.note('marimba', scaleNote(ROOT, 5 + (i % 10)), {
           pan: this.pan(f.head.x),
-          gain: 0.5,
+          gain: 0.3,
           seconds: 0.5,
         });
         ringAt(this.fx, this.env.rng, f.head.x, f.head.y, PRIZE.flower.color, 14);
@@ -702,7 +702,6 @@ export class BubbleGarden extends Wonder {
   /** What the residents did, as light and sound. */
   private heard(e: Heard): void {
     react(e, this.scene);
-    if (e.is === 'poke' && e.prize === 'fairy') this.flowerChorus();
   }
 
   /**

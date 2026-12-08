@@ -283,5 +283,15 @@ export interface ReadVoice {
    * is set to sound: which, how long it is, and how many seconds until it is heard.
    */
   say(clips: readonly ClipId[], began?: (clip: ClipId, seconds: number, delay: number) => void): void;
+  /**
+   * Says a part of one clip, from `from` seconds in and for `seconds` of it, cutting off what was
+   * being said. A sentence is one recording of six words, so one word of it is said this way.
+   */
+  sayFrom?(
+    clip: ClipId,
+    from: number,
+    seconds: number,
+    began?: (clip: ClipId, seconds: number, delay: number) => void,
+  ): void;
   stop(): void;
 }

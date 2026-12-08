@@ -109,7 +109,7 @@ export const learning: Page = (ctx) => {
   );
   const say = toggle(
     'Say words and letters aloud',
-    'Says the word when a card opens, when it is finished and when the speaker is tapped, and says the sound of each letter pressed (buh for b, not bee), on a card and on the manor door. The voice is recorded and ships with the game, so it is the same on every device. It follows the sound level and mute of the game.',
+    'Says the word when a card opens, when it is finished and when the speaker is tapped, and says the sound of each letter pressed (buh for b, not bee), on a card and on the manor door. The voice is recorded and ships with the game, so it is the same on every device. It is silenced by Sound off, and it has a level of its own under Sound.',
     start.say,
     (value) => change({ say: value }),
   );

@@ -43,6 +43,8 @@ export interface RealParts {
   /** Writes the game's newest state to the device, now. */
   flush: () => Promise<void>;
   confirmSound: () => void;
+  /** Says a moment of the voice, so the level it was just set to can be heard. */
+  confirmVoice: (() => void) | null;
   offline: OfflineControls | null;
   about: AboutInfo;
   now: () => number;
@@ -132,6 +134,7 @@ export function parentServices(parts: RealParts): ParentServices {
     about: parts.about,
     now: parts.now,
     confirmSound: parts.confirmSound,
+    confirmVoice: parts.confirmVoice,
     download: (file) => void deliver(file),
   };
 }

@@ -1,4 +1,5 @@
 import type { GameAudio } from '../audio/service';
+import type { VoiceBank } from '../audio/voice-bank';
 import { faults } from '../game/faults';
 import type { OfflineService } from '../offline/service';
 import type { Durability } from '../persistence/durable';
@@ -32,6 +33,7 @@ interface ParentDeps {
   play: PlayModel;
   durable: Durability;
   audio: GameAudio | null;
+  voice: VoiceBank;
   offline: OfflineService | null;
   input: Input;
 }
@@ -52,6 +54,7 @@ export function makeParentPanel({
   play,
   durable,
   audio,
+  voice,
   offline,
   input,
 }: ParentDeps): { panel: ParentPanel; keeper: WorldKeeper | null } {
@@ -84,6 +87,9 @@ export function makeParentPanel({
     live,
     flush,
     confirmSound: () => audio?.preview(),
+    // The voice level is heard on the voice itself, since nothing else is set by that slider: the
+    // letter b, which every course begins with and which is short enough to hear a slider move by.
+    confirmVoice: voice.available ? () => voice.letter('b') : null,
     offline: offline && {
       status: { get: () => offline.status, subscribe: (listener) => offline.subscribe(listener) },
       // The game is written to the device first. Then the newer version takes over and the page

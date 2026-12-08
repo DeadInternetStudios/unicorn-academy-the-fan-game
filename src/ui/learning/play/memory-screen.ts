@@ -271,7 +271,9 @@ export class MemoryTable implements MemoryScreen {
     );
     this.won = h('div', { class: 'read-done play-won', 'data-entering': 'true' }, title, row, count, actions);
     parts.body.replaceChildren(this.won);
-    again.focus({ preventScroll: true });
+    // The panel takes the focus rather than "Play again", which would sit under the finger that just
+    // found the last pair: a finger does not choose what to do next by lifting off the screen.
+    parts.panel.focus({ preventScroll: true });
   }
 
   /**

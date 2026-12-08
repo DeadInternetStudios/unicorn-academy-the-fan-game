@@ -95,6 +95,11 @@ export type LowEndChoice = (typeof LOW_END_CHOICES)[number];
 export const DeviceSettings = z.object({
   musicVolume: Num.min(0).max(1),
   effectsVolume: Num.min(0).max(1),
+  /**
+   * The narrating voice on its own, apart from the effects. A record from before it existed reads as
+   * full, so the voice is heard as it always was until a parent turns it down.
+   */
+  voiceVolume: Num.min(0).max(1).catch(1),
   muted: z.boolean(),
   reducedEffects: z.boolean(),
   /**
@@ -133,6 +138,7 @@ export type DeviceSettings = z.infer<typeof DeviceSettings>;
 export const DEFAULT_SETTINGS: DeviceSettings = {
   musicVolume: 0.7,
   effectsVolume: 0.8,
+  voiceVolume: 1,
   muted: false,
   reducedEffects: false,
   startFresh: false,

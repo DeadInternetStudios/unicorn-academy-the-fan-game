@@ -102,6 +102,7 @@ const reader = new Reader({
         at += seconds + 0.1;
       }
     },
+    sayFrom: (clip, _from, seconds, began) => began?.(clip, seconds, 0.1),
     stop: () => undefined,
   },
   sounds: { open() {}, tile() {}, bounce() {}, join() {}, hint() {}, found() {}, cleared() {}, round() {} },

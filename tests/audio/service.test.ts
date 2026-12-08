@@ -337,8 +337,8 @@ describe('footsteps', () => {
 
 describe('settings and sleep', () => {
   it("hands the player's mix to the engine as it changes", () => {
-    audio.setMix({ musicVolume: 0.2, effectsVolume: 0.9, muted: true });
-    expect(engine.mix).toEqual({ musicVolume: 0.2, effectsVolume: 0.9, muted: true });
+    audio.setMix({ musicVolume: 0.2, effectsVolume: 0.9, voiceVolume: 0.6, muted: true });
+    expect(engine.mix).toEqual({ musicVolume: 0.2, effectsVolume: 0.9, voiceVolume: 0.6, muted: true });
   });
 
   it('suspends and resumes with the page', () => {

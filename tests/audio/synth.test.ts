@@ -21,7 +21,7 @@ const make = (trims = {}, budget?: number) => {
 /**
  * The nodes a sound makes for itself: not the ceilings and the room, which stay for the next one.
  */
-const KEPT = new Set(['destination', 'bus-effects', 'bus-music', 'convolver', 'shaper']);
+const KEPT = new Set(['destination', 'bus-effects', 'bus-music', 'bus-voice', 'convolver', 'shaper']);
 const stopsOf = (n: FakeNode): number[] => n.stops;
 const eventsOf = (n: FakeNode): Array<{ kind: string; args: unknown[] }> =>
   (n.gain as unknown as { events: Array<{ kind: string; args: unknown[] }> }).events;
@@ -37,7 +37,8 @@ describe('the wonder synth, around the sounds', () => {
     synth.fx('boom');
     synth.note('bell', 72);
     expect(synth.busy).toBe(0);
-    expect(rig.ctx.nodes.length).toBe(2 + 1); // The two buses and the destination, and nothing else.
+    // The three buses, the voice among them, and the destination, and nothing else.
+    expect(rig.ctx.nodes.length).toBe(3 + 1);
   });
 
   it('can make every sound and every instrument, and lets every node go when each has ended', () => {
@@ -57,7 +58,7 @@ describe('the wonder synth, around the sounds', () => {
     }
     // Everything a sound made is let go but the buses, the destination, the room and the ceilings,
     // which stay for the next sound.
-    const kept = new Set(['destination', 'bus-effects', 'bus-music', 'convolver', 'shaper']);
+    const kept = new Set(['destination', 'bus-effects', 'bus-music', 'bus-voice', 'convolver', 'shaper']);
     const leaked = rig.ctx.nodes.filter((n) => !kept.has(n.kind) && !n.disconnected);
     expect(leaked.map((n) => n.kind)).toEqual([]);
   });

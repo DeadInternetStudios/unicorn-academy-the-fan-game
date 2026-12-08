@@ -292,7 +292,7 @@ describe('on the real synth', () => {
       rig.ctx.finish();
       expect(synth.busy, `${name} after it ended`).toBe(0);
     }
-    const kept = new Set(['destination', 'bus-effects', 'bus-music', 'convolver', 'shaper']);
+    const kept = new Set(['destination', 'bus-effects', 'bus-music', 'bus-voice', 'convolver', 'shaper']);
     expect(rig.ctx.nodes.filter((n) => !kept.has(n.kind) && !n.disconnected).map((n) => n.kind)).toEqual([]);
   });
 

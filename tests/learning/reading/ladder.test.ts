@@ -8,9 +8,8 @@ describe('the help that reading gives at each level', () => {
     expect(READ_RUNGS).toHaveLength(MAX_LEVEL + 1);
   });
 
-  it('lights the tile and says a word the player has just met, lights the tile the player is learning, and leaves everything after that to them', () => {
+  it('lights the tile for a word the player has just met and for one they are learning, and leaves everything after that to them', () => {
     expect(READ_RUNGS.map((rung) => rung.lights)).toEqual([true, true, false, false, false, false]);
-    expect(READ_RUNGS.map((rung) => rung.says)).toEqual([true, false, false, false, false, false]);
   });
 
   it('forgives two wrong touches while the player is being helped, and one after, and climbs a level at every clean read', () => {

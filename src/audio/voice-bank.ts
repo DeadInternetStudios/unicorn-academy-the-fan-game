@@ -34,6 +34,8 @@ const REMEMBERED = 64;
  * Speakers over the air take a good part of this.
  */
 const MAX_LAG = 0.4;
+/** The least of a clip that is worth saying, in seconds, so a part of it can never be nothing. */
+const LEAST_PART = 0.02;
 
 /**
  * How long what the context plays takes to be heard, where the browser says. A word on a card
@@ -84,6 +86,12 @@ export interface VoiceStats {
 interface Live {
   source: AudioBufferSourceNode;
   gain: GainNode;
+}
+
+/** A part of a clip to say: from `when` seconds in, for `until` seconds of it. */
+interface Part {
+  when: number;
+  until: number;
 }
 
 const bytesOf = (buffer: AudioBuffer): number => buffer.length * buffer.numberOfChannels * 4;
@@ -144,6 +152,19 @@ export class VoiceBank {
     this.say([soundClip(name)]);
   }
 
+  /**
+   * Says a part of one clip, from `from` seconds in and for `seconds` of it, cutting off what was
+   * being said. A sentence is one recording of all of it, so a word of a sentence is said this way.
+   */
+  sayFrom(clip: ClipId, from: number, seconds: number, began?: Began): void {
+    const run = this.cut();
+    const graph = this.ready();
+    if (!graph || seconds <= 0) return;
+    this.current = new Set([clip]);
+    void this.sequencePart(graph, clip, Math.max(0, from), seconds, run, began);
+    this.prepare(graph);
+  }
+
   /** Stops what is being said, for when the player leaves or the card closes. */
   stop(): void {
     this.cut();
@@ -195,14 +216,39 @@ export class VoiceBank {
     }
   }
 
-  private begin(graph: SynthGraph, id: ClipId, buffer: AudioBuffer, when: number): void {
+  /** Says a part of one clip: `seconds` of it from `from` seconds in. */
+  private async sequencePart(
+    graph: SynthGraph,
+    clip: ClipId,
+    from: number,
+    seconds: number,
+    run: number,
+    began: Began | undefined,
+  ): Promise<void> {
+    try {
+      const buffer = await this.load(graph, clip);
+      if (!buffer) return;
+      // A time measured past the end of the clip is no part of it at all.
+      const offset = Math.min(from, Math.max(0, buffer.duration - LEAST_PART));
+      const length = Math.min(seconds, buffer.duration - offset);
+      if (run !== this.token || !graph.playable() || length <= 0) return;
+      const start = graph.ctx.currentTime + LEAD;
+      this.begin(graph, clip, buffer, start, { when: offset, until: length });
+      began?.(clip, length, start - graph.ctx.currentTime + lagOf(graph.ctx));
+    } catch {
+      // A context that has gone away. The words are on the card.
+    }
+  }
+
+  private begin(graph: SynthGraph, id: ClipId, buffer: AudioBuffer, when: number, part?: Part): void {
     const ctx = graph.ctx;
     this.context = ctx;
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     const gain = ctx.createGain();
     source.connect(gain);
-    gain.connect(graph.effects);
+    // The voice has its own bus, so its level is set on its own and nothing crowds it out.
+    gain.connect(graph.voice);
     const live: Live = { source, gain };
     this.live.add(live);
     source.addEventListener('ended', () => {
@@ -210,7 +256,7 @@ export class VoiceBank {
       gain.disconnect();
       this.live.delete(live);
     });
-    source.start(when);
+    source.start(when, part?.when, part?.until);
     this.started += 1;
     this.heard.push(id);
     if (this.heard.length > REMEMBERED) this.heard.shift();

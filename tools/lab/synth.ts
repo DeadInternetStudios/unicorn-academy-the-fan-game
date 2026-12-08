@@ -100,7 +100,7 @@ async function render(job: Job): Promise<Rendered> {
     },
   });
   const synth = new WonderSynth(
-    () => ({ ctx: clock, effects, music, playable: () => true }),
+    () => ({ ctx: clock, effects, music, voice: effects, playable: () => true }),
     mulberry(job.seed ?? 7),
     job.trims ?? {},
     job.budget,

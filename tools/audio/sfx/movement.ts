@@ -6,32 +6,41 @@ import { filter, mixInto, rand, samples, seedOf } from '../dsp';
 import { burst, glide, layer } from './kit';
 
 /**
- * A hoof on soft ground: a muffled thump, with a little blade-of-grass swish. Four variants, a
- * touch different each.
+ * A hoof on soft ground: the weight of the animal coming down, muffled by the turf, then a breath of
+ * grass. Four variants, a touch different each. The body of it is low, and there is enough of it
+ * above the bottom to be heard on a phone's speaker, which cannot play the lowest part.
  */
 export function hoofGrass(variant: number): Float32Array {
   const r = rand(seedOf(`hoof-grass-${variant}`));
-  const body = glide(96 + variant * 9, 58 + variant * 4, 0.09, { tau: 0.022, attack: 0.002 });
-  const thud = burst(0.08, r, { kind: 'bandpass', hz: 260 + variant * 70, q: 0.9 }, { tau: 0.02, attack: 0.001 });
-  const swish = burst(0.1, r, { kind: 'highpass', hz: 3000 }, { tau: 0.03, attack: 0.012 });
+  const body = glide(92 + variant * 5, 56 + variant * 3, 0.15, { tau: 0.05, attack: 0.003 });
+  const weight = glide(60 + variant * 3, 38 + variant * 2, 0.19, { tau: 0.065, attack: 0.006 });
+  const thud = burst(0.15, r, { kind: 'lowpass', hz: 320 + variant * 30 }, { tau: 0.032, attack: 0.002, pink: true });
+  const knuckle = burst(0.07, r, { kind: 'bandpass', hz: 175 + variant * 15, q: 1.4 }, { tau: 0.018, attack: 0.002 });
+  const turf = burst(0.11, r, { kind: 'bandpass', hz: 900 + variant * 110, q: 0.7 }, { tau: 0.025, attack: 0.007 });
   return layer([
-    { buf: body, at: 0, gain: 0.7 },
+    { buf: body, at: 0, gain: 0.9 },
+    { buf: weight, at: 0, gain: 0.5 },
     { buf: thud, at: 0, gain: 1 },
-    { buf: swish, at: 0.012, gain: 0.07 },
+    { buf: knuckle, at: 0.001, gain: 0.55 },
+    { buf: turf, at: 0.008, gain: 0.05 },
   ]);
 }
 
-/** A hoof on stone or boards: a short, rounded knock with a woody ring. Three variants. */
+/**
+ * A hoof on stone or boards: a short, rounded knock with a woody ring, and the body of the step under
+ * it. Three variants. The knock is dull rather than sharp, since a shod hoof on a floor is heard
+ * mostly as the weight of it landing.
+ */
 export function hoofHard(variant: number): Float32Array {
   const r = rand(seedOf(`hoof-hard-${variant}`));
-  const ring = [640, 720, 580][variant % 3]!;
-  const knock = burst(0.04, r, { kind: 'bandpass', hz: 1500 + variant * 200, q: 1.1 }, { tau: 0.007, attack: 0.0008 });
-  const wood = glide(ring, ring * 0.86, 0.12, { tau: 0.03, attack: 0.0015, harmonics: [1, 0.3] });
-  const thump = glide(120, 80, 0.07, { tau: 0.018 });
+  const ring = [300, 340, 274][variant % 3]!;
+  const knock = burst(0.085, r, { kind: 'bandpass', hz: 430 + variant * 50, q: 0.75 }, { tau: 0.017, attack: 0.0012 });
+  const wood = glide(ring, ring * 0.82, 0.19, { tau: 0.055, attack: 0.002, harmonics: [1, 0.22, 0.08] });
+  const thump = glide(92, 52, 0.15, { tau: 0.042, attack: 0.003 });
   return layer([
-    { buf: knock, at: 0, gain: 0.9 },
+    { buf: knock, at: 0, gain: 0.85 },
     { buf: wood, at: 0, gain: 0.55 },
-    { buf: thump, at: 0, gain: 0.5 },
+    { buf: thump, at: 0, gain: 0.8 },
   ]);
 }
 

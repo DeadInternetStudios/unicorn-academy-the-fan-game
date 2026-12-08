@@ -83,11 +83,6 @@ export const LEVELS: readonly Level[] = [
 export interface ReadRung {
   /** The tile the player needs next shines without being asked. */
   lights: boolean;
-  /**
-   * The voice says a word once its tiles have joined, so that the player says it after the voice
-   * and not before.
-   */
-  says: boolean;
   /** How many wrong touches still count as clean. A slip of a small finger is not a failure. */
   allow: number;
   /** Clean reads in a row that move it up from this level. */
@@ -95,15 +90,15 @@ export interface ReadRung {
 }
 
 export const READ_RUNGS: readonly ReadRung[] = [
-  // Just met: the tile shines, and the word is said to the player as the tiles join.
-  { lights: true, says: true, allow: 2, needs: 1 },
+  // Just met: the tile shines, and the word is the player's to say.
+  { lights: true, allow: 2, needs: 1 },
   // Learning: the tile still shines, and the player says the word themselves.
-  { lights: true, says: false, allow: 2, needs: 1 },
+  { lights: true, allow: 2, needs: 1 },
   // Getting it and beyond: nothing shines unless the player asks, and they say the word themselves.
-  { lights: false, says: false, allow: 1, needs: 1 },
-  { lights: false, says: false, allow: 1, needs: 1 },
-  { lights: false, says: false, allow: 1, needs: 1 },
-  { lights: false, says: false, allow: 1, needs: 1 },
+  { lights: false, allow: 1, needs: 1 },
+  { lights: false, allow: 1, needs: 1 },
+  { lights: false, allow: 1, needs: 1 },
+  { lights: false, allow: 1, needs: 1 },
 ];
 
 /** The level a word that is new to the player starts at, by how much help a parent chose. */

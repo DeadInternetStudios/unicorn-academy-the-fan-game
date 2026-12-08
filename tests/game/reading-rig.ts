@@ -54,7 +54,12 @@ class FakeScreen implements ReadScreen {
   }
 }
 
-type Said = { clips: readonly ClipId[]; began: ((clip: ClipId, seconds: number, delay: number) => void) | undefined };
+type Said = {
+  clips: readonly ClipId[];
+  began: ((clip: ClipId, seconds: number, delay: number) => void) | undefined;
+  /** The part of the clip that was said, when only a part of one was, as `[from, seconds]`. */
+  part?: readonly [from: number, seconds: number];
+};
 
 export interface Rig {
   clock: Clock;
@@ -127,6 +132,15 @@ export function rig(
         if (options.throwing === 'voice') throw new Error('the voice broke');
         asked.push({ clips, began });
         if (voice.audible) said.push({ clips, began });
+      },
+      // A part of one clip, which is how one word of a recorded sentence is said.
+      sayFrom: (clip, from, seconds, began) => {
+        if (options.throwing === 'voice') throw new Error('the voice broke');
+        const said_ = { clips: [clip], began, part: [from, seconds] as const };
+        asked.push(said_);
+        if (!voice.audible) return;
+        said.push(said_);
+        began?.(clip, seconds, 0.1);
       },
       stop: () => {
         stopped += 1;

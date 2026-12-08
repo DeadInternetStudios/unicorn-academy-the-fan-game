@@ -5,7 +5,6 @@ import { CHEERS, cheerClip, READ_DONE_CLIP, READ_START_CLIP, READS_CLIP } from '
 import {
   ALL_PROMPTS,
   askedAgain,
-  begin,
   captionOf,
   chapterPrompt,
   homeOpening,
@@ -16,13 +15,11 @@ import {
   PROMPTS,
   praise,
   praiseCaption,
-  type Reading,
   type Reward,
   roundDone,
   roundOpening,
   tileClip,
   told,
-  touch,
   wordItem,
 } from '../../../src/learning/reading';
 import { seeded } from '../helpers';
@@ -49,14 +46,6 @@ const reward = (patch: Partial<Reward> = {}): Reward => ({
   ...patch,
 });
 const first = (): (() => number) => () => 0;
-
-/** A reading whose tiles have just been joined. */
-function readyAt(level: number, item: typeof cat | typeof sentence): Reading {
-  const units = item.kind === 'word' ? item.word.tiles.length : item.line.words.length;
-  let r = begin(item.kind, units, level);
-  for (let at = 0; at < units; at++) r = touch(r, at).reading;
-  return r;
-}
 
 describe('the clip each tile plays', () => {
   it('is the sound of a letter, the sound of a group of letters, the name of a long vowel, or the name of the letter in a word that cannot be sounded out', () => {
@@ -107,15 +96,14 @@ describe('what the voice says while the player reads', () => {
     expect(itemOpening(sentence, false)).toEqual([]);
   });
 
-  it('says the word and then to say it, for a new word, and only to say it for a word the player knows, and to read it together for a sentence', () => {
-    expect(joined(readyAt(0, cat), cat, false)).toEqual(['word.cat', PROMPTS.say.id]);
-    expect(joined(readyAt(2, cat), cat, false)).toEqual([PROMPTS.say.id]);
-    expect(joined(readyAt(0, sentence), sentence, false)).toEqual([PROMPTS.together.id]);
+  it('asks the player to say a word without saying it, and to read a sentence together, since the word is theirs to say', () => {
+    expect(joined(cat, false)).toEqual([PROMPTS.say.id]);
+    expect(joined(sentence, false)).toEqual([PROMPTS.together.id]);
   });
 
   it('tells the player what to tap the first time ever, and not after', () => {
-    expect(joined(readyAt(2, cat), cat, true)).toEqual([PROMPTS.say.id, PROMPTS.tick.id]);
-    expect(joined(readyAt(2, sentence), sentence, true)).toEqual([PROMPTS.together.id, PROMPTS.tick.id]);
+    expect(joined(cat, true)).toEqual([PROMPTS.say.id, PROMPTS.tick.id]);
+    expect(joined(sentence, true)).toEqual([PROMPTS.together.id, PROMPTS.tick.id]);
   });
 
   it('says it will try once more, and tells the word before saying it when it is told', () => {
@@ -148,7 +136,7 @@ describe('what the voice says while the player reads', () => {
     expect(captionOf(praise(reward(), first()))).toBe(CHEERS[0]);
     expect(captionOf(praise(reward({ reads: true }), first()))).toBe('You can read it!');
     expect(captionOf(praise(reward({ cleared: 3 }), first()))).toBe(`${CHEERS[0]} ${PROMPTS.level.text}`);
-    expect(captionOf(joined(readyAt(0, cat), cat, true))).toBe(`${PROMPTS.say.text} ${PROMPTS.tick.text}`);
+    expect(captionOf(joined(cat, true))).toBe(`${PROMPTS.say.text} ${PROMPTS.tick.text}`);
     expect(captionOf(told(cat))).toBe(PROMPTS.told.text);
     expect(captionOf(roundDone())).toBe('You are a reader!');
     expect(captionOf([itemClip(cat), itemClip(sentence)])).toBe('');
@@ -178,8 +166,8 @@ describe('what the voice says while the player reads', () => {
       for (const clips of [
         itemOpening(item, true),
         told(item),
-        joined(readyAt(0, item), item, true),
-        joined(readyAt(3, item), item, false),
+        joined(item, true),
+        joined(item, false),
         praise(reward({ item, reads: true }), random),
         praise(reward({ item, cleared: 40, chapter: CHAPTERS[5]!, everything: true }), random),
       ]) {
@@ -205,12 +193,7 @@ describe('what the voice says while the player reads', () => {
     ];
     for (const word of READ_WORDS.slice(0, 80)) {
       const item = wordItem(word, undefined);
-      all.push(
-        ...itemOpening(item, true),
-        ...told(item),
-        ...joined(readyAt(0, item), item, true),
-        ...joined(readyAt(3, item), item, false),
-      );
+      all.push(...itemOpening(item, true), ...told(item), ...joined(item, true), ...joined(item, false));
       for (const patch of [
         {},
         { reads: true },
@@ -222,12 +205,7 @@ describe('what the voice says while the player reads', () => {
     }
     for (const line of READ_LINES.slice(0, 30)) {
       const item = lineItem(line, undefined);
-      all.push(
-        ...itemOpening(item, true),
-        ...told(item),
-        ...joined(readyAt(1, item), item, true),
-        ...praise(reward({ item }), random),
-      );
+      all.push(...itemOpening(item, true), ...told(item), ...joined(item, true), ...praise(reward({ item }), random));
     }
     for (const clip of all) expect(CLIP_IDS.has(clip), clip).toBe(true);
   });

@@ -131,7 +131,9 @@ const CRITTER_SOUND: Record<LifeKind, { sound: SoundFamilyId; gain: number }> = 
   butterfly: { sound: 'gem', gain: 0.45 },
   dragonfly: { sound: 'gem', gain: 0.5 },
   bee: { sound: 'hearts', gain: 0.6 },
-  fairy: { sound: 'gem', gain: 0.9 },
+  // The fairy was the loudest of the lot, on a four-note glass chime. A warm wooden pair of notes
+  // at a low level suits a small thing made of air, and it stops her standing out of the meadow.
+  fairy: { sound: 'hello', gain: 0.5 },
 };
 
 const isUnicorn = (id: string): id is UnicornId => (UNICORN_IDS as readonly string[]).includes(id);

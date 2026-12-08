@@ -59,10 +59,10 @@ describe('device settings', () => {
 
   it('keep every volume between silence and full, whatever is asked', () => {
     const model = new SettingsModel(DEFAULT_SETTINGS, null);
-    model.update({ musicVolume: 3, effectsVolume: -2 });
-    expect(model.get()).toMatchObject({ musicVolume: 1, effectsVolume: 0 });
-    model.update({ musicVolume: Number.NaN, effectsVolume: Number.POSITIVE_INFINITY });
-    expect(model.get()).toMatchObject({ musicVolume: 0, effectsVolume: 0 });
+    model.update({ musicVolume: 3, effectsVolume: -2, voiceVolume: 5 });
+    expect(model.get()).toMatchObject({ musicVolume: 1, effectsVolume: 0, voiceVolume: 1 });
+    model.update({ musicVolume: Number.NaN, effectsVolume: Number.POSITIVE_INFINITY, voiceVolume: Number.NaN });
+    expect(model.get()).toMatchObject({ musicVolume: 0, effectsVolume: 0, voiceVolume: 0 });
     expect(new SettingsModel({ ...DEFAULT_SETTINGS, musicVolume: 9 }, null).get().musicVolume).toBe(1);
   });
 
@@ -85,7 +85,7 @@ describe('device settings', () => {
   });
 
   it('read a record written before zoom and starting fresh existed, and keep the rest of it', () => {
-    const { zoom: _zoom, startFresh: _startFresh, ...older } = DEFAULT_SETTINGS;
+    const { zoom: _zoom, startFresh: _startFresh, voiceVolume: _voiceVolume, ...older } = DEFAULT_SETTINGS;
     expect(DeviceSettings.parse({ ...older, muted: true, musicVolume: 0.2 })).toEqual({
       ...DEFAULT_SETTINGS,
       muted: true,

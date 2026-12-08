@@ -233,7 +233,7 @@ describe('touching the tiles of a word', () => {
 });
 
 describe('saying it out loud', () => {
-  it('joins the tiles when the last sound is over, says the word and what to do, and tells the player what to tap the first time ever', () => {
+  it('joins the tiles when the last sound is over, asks the player to say the word without saying it for them, and tells them what to tap the first time ever', () => {
     const r = rig();
     sitAndStart(r);
     const first = planRound(emptyProfile(), T0)[0]!;
@@ -247,7 +247,8 @@ describe('saying it out loud', () => {
     expect(r.screen.item).toMatchObject({ canApprove: true, canAskAgain: true });
     expect(r.screen.cues.at(-1)).toMatchObject({ kind: 'joined' });
     expect(r.sounds).toContain('join');
-    expect(spoken(r).slice(before)).toEqual([`word.${first.word.id}`, PROMPTS.say.id, PROMPTS.tick.id]);
+    // The word is the player's to say, so the voice asks and does not say it.
+    expect(spoken(r).slice(before)).toEqual([PROMPTS.say.id, PROMPTS.tick.id]);
   });
 
   it('writes what to tap beside the tick, from the first word that is to be said until the first yes, and never after', () => {
@@ -478,16 +479,16 @@ describe('help, and once more', () => {
     expect(mute.sounds).toContain('found:clean');
   });
 
-  it('does not say the word before the player has touched its tiles, however they ask, and the asking costs them nothing', () => {
+  it('says the whole word whenever the player asks to hear it, even before its tiles are touched, and the asking costs them nothing', () => {
     const r = rig();
     sitAndStart(r);
     const first = planRound(emptyProfile(), T0)[0]!;
     if (first.kind !== 'word') throw new Error('the first thing is a word');
     const before = r.said.length;
     r.screen.handlers.hear();
-    r.screen.handlers.show();
-    expect(r.said).toHaveLength(before);
-    expect(r.screen.item.phase).toBe('touching');
+    expect(r.said.slice(before).map((said) => said.clips)).toEqual([[`word.${first.word.id}`]]);
+    expect(r.screen.item.phase, 'hearing it is not the same as reading it').toBe('touching');
+    expect(r.screen.item.hint, 'and the player is not told how to sound it out').toBeNull();
     touchAll(r);
     settle(r);
     yes(r);
@@ -831,7 +832,7 @@ describe('a sentence', () => {
     readWords(r);
   }
 
-  it('is touched word by word, with a tick for each and the voice silent, since it would read the sentence for the player', () => {
+  it('says the word under the finger when a word is touched, out of the reading of the sentence, and never the whole sentence', () => {
     const r = rig({ profile: booked(1) });
     atTheSentence(r);
     const item = r.screen.item;
@@ -841,8 +842,24 @@ describe('a sentence', () => {
     const before = r.said.length;
     r.sounds.length = 0;
     r.screen.handlers.touch(0);
-    expect(r.said).toHaveLength(before);
-    expect(r.sounds).toEqual([`tile:0/${item.pieces.length}`]);
+    const said = r.said[before];
+    expect(said?.clips, 'the reading of the sentence, and not a clip of the word on its own').toHaveLength(1);
+    expect(said?.clips[0]?.startsWith('line.'), said?.clips[0]).toBe(true);
+    expect(said?.part?.[1], 'a part of it, enough for one word').toBeLessThan(0.9);
+    expect(r.sounds, 'and no tick over the voice').toEqual([]);
+    expect(r.screen.item.phase).toBe('touching');
+  });
+
+  it('says the second word of a sentence from further into it than the first, so the finger decides which word is heard', () => {
+    const r = rig({ profile: booked(1) });
+    atTheSentence(r);
+    const before = r.said.length;
+    r.screen.handlers.touch(0);
+    r.screen.handlers.touch(1);
+    expect(r.said, 'one part of the sentence for each word touched').toHaveLength(before + 2);
+    const [first, second] = r.said.slice(before);
+    expect(first?.part?.[0], 'the first word starts near the start').toBeLessThan(0.2);
+    expect(second?.part?.[0], 'the second starts after it').toBeGreaterThan(first?.part?.[0] ?? 0);
   });
 
   it('asks the player to read it all together when its words are touched, and to say yes the same way', () => {
@@ -1084,8 +1101,7 @@ describe('what chance does to a child at the screen', () => {
           expect(now.bands).toHaveLength(7);
           expect(now.bands.filter((band) => band === 'now').length).toBeLessThanOrEqual(1);
           if (now.canApprove) expect(now.phase).toBe('saying');
-          if (now.phase === 'touching')
-            expect(now.canApprove || now.canAskAgain || now.canHear || now.canShow).toBe(false);
+          if (now.phase === 'touching') expect(now.canApprove || now.canAskAgain || now.canShow).toBe(false);
           if (now.glowing !== null) expect(now.glowing).toBe(now.touched);
         }
         if (now.screen === 'done') expect(now.bands.every((band) => band === 'read' || band === 'skipped')).toBe(true);

@@ -24,6 +24,7 @@ const level = (v: number): number => (Number.isFinite(v) ? Math.min(1, Math.max(
 const normalized = (s: DeviceSettings): DeviceSettings => ({
   musicVolume: level(s.musicVolume),
   effectsVolume: level(s.effectsVolume),
+  voiceVolume: level(s.voiceVolume),
   muted: s.muted,
   reducedEffects: s.reducedEffects,
   startFresh: s.startFresh,
@@ -44,6 +45,7 @@ const shallowSame = <T extends object>(a: T, b: T): boolean =>
 const same = (a: DeviceSettings, b: DeviceSettings): boolean =>
   a.musicVolume === b.musicVolume &&
   a.effectsVolume === b.effectsVolume &&
+  a.voiceVolume === b.voiceVolume &&
   a.muted === b.muted &&
   a.reducedEffects === b.reducedEffects &&
   a.startFresh === b.startFresh &&
@@ -54,8 +56,8 @@ const same = (a: DeviceSettings, b: DeviceSettings): boolean =>
   shallowSame(a.learning, b.learning);
 
 /**
- * What a parent has chosen on this device: how loud the music and effects are, whether sound is
- * off, whether effects are toned down, whether each visit starts from the beginning, where a visit
+ * What a parent has chosen on this device: how loud the music, the effects and the voice are,
+ * whether sound is off, whether effects are toned down, whether each visit starts from the beginning, where a visit
  * begins and whether the game draws itself lighter. It stays on the device and is never backed up.
  * A change reaches every listener at once and is written shortly after. If the device cannot store
  * it the choice still holds until the page closes.

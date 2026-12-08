@@ -120,8 +120,8 @@ export function touch(r: Reading, at: number): { reading: Reading; result: Touch
   if (at === r.next) {
     const next = r.next + 1;
     const last = next >= r.units;
-    // A word says itself at the level that does so as soon as its tiles are joined. A sentence
-    // never does, since the voice would read it for the player.
+    // Nothing is said when the last piece is touched. The pieces joining is the moment the player
+    // says the word or the sentence themselves, and the voice only says it if they ask to hear it.
     const reading: Reading = {
       ...r,
       next,
@@ -129,7 +129,6 @@ export function touch(r: Reading, at: number): { reading: Reading; result: Touch
       helped: false,
       lastSlip: null,
       phase: last ? 'saying' : 'touching',
-      heard: r.heard || (last && r.kind === 'word' && r.rung.says),
     };
     return { reading, result: last ? 'last' : 'right' };
   }

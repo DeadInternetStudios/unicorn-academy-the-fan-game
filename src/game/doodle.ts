@@ -91,9 +91,13 @@ export interface Stamp {
 
 export type Mark = Line | Stamp;
 
-/** The most marks a picture takes, and the most points in one line. A child never draws this much. */
-export const MAX_MARKS = 240;
-export const MAX_POINTS = 1500;
+/**
+ * The most marks a picture takes, and the most points in one line. These are high enough that a
+ * child never meets them: a picture full of stickers and scribbles is a happy picture, and the
+ * undo button gives back every one of them.
+ */
+export const MAX_MARKS = 1000;
+export const MAX_POINTS = 20_000;
 /** A finger that has moved less than this, in pixels, has not moved. */
 const MIN_STEP = 1.2;
 

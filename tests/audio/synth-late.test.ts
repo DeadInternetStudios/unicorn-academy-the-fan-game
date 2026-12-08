@@ -13,7 +13,7 @@ import { type FakeRig, fakeParam, fakeRig } from './web-audio-fake';
 
 const BASE = 10;
 /** The kinds of node that stay for the next sound, as in the synth's own tests. */
-const KEPT = new Set(['destination', 'bus-effects', 'bus-music', 'convolver', 'shaper']);
+const KEPT = new Set(['destination', 'bus-effects', 'bus-music', 'bus-voice', 'convolver', 'shaper']);
 
 const seeded = (): (() => number) => {
   let a = 1;
